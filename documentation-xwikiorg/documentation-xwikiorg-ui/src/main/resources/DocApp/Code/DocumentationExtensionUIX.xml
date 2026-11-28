@@ -174,6 +174,70 @@
     $doc.display('id', $extensionObject)
 
   #end
+#elseif ($extensionObject)
+  ## Name the documented extension and link to its page on extensions.xwiki.org, so that administrators know which
+  ## extension to install. Only on the Administrator pages of non-bundled extensions (documentation.extensions):
+  ## bundled extensions have nothing to install, and installing is not the job of users or developers.
+  #set ($spaces = $doc.documentReference.spaceReferences)
+  #set ($isUnderExtensions = $spaces.size() &gt; 1 &amp;&amp; $spaces.get(0).name == 'documentation'
+    &amp;&amp; $spaces.get(1).name == 'extensions')
+  #set ($target = "$!doc.getObject('DocApp.Code.DocumentationClass').getValue('target')")
+  #if ($isUnderExtensions &amp;&amp; $target == 'administrator')
+    #set ($extensionLinks = [])
+    #set ($extensionURLs = [])
+    #foreach ($id in $extensionObject.getValue('id'))
+      ## NPM packages are not installed by XWiki administrators.
+      #if (!$id.startsWith('npm:'))
+        #set ($extensionId = $id)
+        #if ($id.startsWith('xwiki:'))
+          #set ($extensionId = $stringtool.substringAfter($id, 'xwiki:'))
+        #end
+        ## The name of the extension is the title of its page on extensions.xwiki.org (or its page name when it has no
+        ## title). Fall back on its id when that page isn't found, or when the "extensions" wiki isn't an extension
+        ## repository (the query would fail without the extension class).
+        #set ($extensionName = $extensionId)
+        #if ($services.wiki.exists('extensions') &amp;&amp; $xwiki.exists('extensions:ExtensionCode.ExtensionClass'))
+          #set ($extensionQuery = $services.query.xwql('where doc.object(ExtensionCode.ExtensionClass).id = :id'))
+          #set ($extensionQuery = $extensionQuery.bindValue('id', $extensionId).setWiki('extensions').setLimit(1))
+          #set ($extensionPages = $extensionQuery.execute())
+          #if ($extensionPages.size() &gt; 0)
+            ## Empty when the current user can't view the extension page.
+            #set ($extensionTitle = "$!xwiki.getDocument(""extensions:$extensionPages.get(0)"").plainTitle")
+            #if ($extensionTitle != '')
+              #set ($extensionName = $extensionTitle)
+            #end
+          #end
+        #end
+        ## The extensions wiki finds the page of an extension from its id.
+        #set ($extensionURL = $xwiki.getURL('extensions:Main.WebHome', 'view', "id=$escapetool.url($extensionId)"))
+        #set ($discard = $extensionURLs.add($extensionURL))
+        #set ($discard = $extensionLinks.add(
+          "&lt;a href=""$escapetool.xml($extensionURL)""&gt;$escapetool.xml($extensionName)&lt;/a&gt;"))
+      #end
+    #end
+    #if ($extensionLinks.size() &gt; 0)
+      #set ($discard = $xwiki.ssx.use('DocApp.Code.DocumentationExtensionUIX'))
+      ## The links are built here and inserted in the escaped translation, so that the translation stays a sentence.
+      #set ($placeholder = '__EXTENSIONS__')
+      #if ($extensionLinks.size() == 1)
+        #set ($message = $services.localization.render('docapp.xwikiorg.extensionBar.message', [$placeholder]))
+      #else
+        #set ($message = $services.localization.render('docapp.xwikiorg.extensionBar.messages', [$placeholder]))
+      #end
+      #set ($message = $escapetool.xml($message).replace($placeholder, $stringtool.join($extensionLinks, ', ')))
+      #set ($actionLabel = $services.localization.render('docapp.xwikiorg.extensionBar.action'))
+      {{html clean="false"}}
+      &lt;div class="docapp-extension-bar"&gt;
+        &lt;p class="docapp-extension-bar-message"&gt;$!services.icon.renderHTML('plugin') $message&lt;/p&gt;
+        #if ($extensionLinks.size() == 1)
+          &lt;p class="docapp-extension-bar-action"&gt;
+            &lt;a class="btn btn-default" href="$escapetool.xml($extensionURLs.get(0))"&gt;$escapetool.xml($actionLabel)&lt;/a&gt;
+          &lt;/p&gt;
+        #end
+      &lt;/div&gt;
+      {{/html}}
+    #end
+  #end
 #end
 {{/velocity}}</content>
     </property>
@@ -188,6 +252,156 @@
     </property>
     <property>
       <scope>wiki</scope>
+    </property>
+  </object>
+  <object>
+    <name>DocApp.Code.DocumentationExtensionUIX</name>
+    <number>0</number>
+    <className>XWiki.StyleSheetExtension</className>
+    <guid>4d0f3a61-8a2e-4f6b-9c1d-2e7b5a9c8f13</guid>
+    <class>
+      <name>XWiki.StyleSheetExtension</name>
+      <customClass/>
+      <customMapping/>
+      <defaultViewSheet/>
+      <defaultEditSheet/>
+      <defaultWeb/>
+      <nameField/>
+      <validationScript/>
+      <cache>
+        <cache>0</cache>
+        <defaultValue>long</defaultValue>
+        <disabled>0</disabled>
+        <displayType>select</displayType>
+        <freeText>forbidden</freeText>
+        <largeStorage>0</largeStorage>
+        <multiSelect>0</multiSelect>
+        <name>cache</name>
+        <number>5</number>
+        <prettyName>Caching policy</prettyName>
+        <relationalStorage>0</relationalStorage>
+        <separator> </separator>
+        <separators>|, </separators>
+        <size>1</size>
+        <unmodifiable>0</unmodifiable>
+        <values>long|short|default|forbid</values>
+        <classType>com.xpn.xwiki.objects.classes.StaticListClass</classType>
+      </cache>
+      <code>
+        <contenttype>PureText</contenttype>
+        <disabled>0</disabled>
+        <editor>PureText</editor>
+        <name>code</name>
+        <number>2</number>
+        <prettyName>Code</prettyName>
+        <restricted>0</restricted>
+        <rows>20</rows>
+        <size>50</size>
+        <unmodifiable>0</unmodifiable>
+        <classType>com.xpn.xwiki.objects.classes.TextAreaClass</classType>
+      </code>
+      <contentType>
+        <cache>0</cache>
+        <disabled>0</disabled>
+        <displayType>select</displayType>
+        <freeText>forbidden</freeText>
+        <largeStorage>0</largeStorage>
+        <multiSelect>0</multiSelect>
+        <name>contentType</name>
+        <number>6</number>
+        <prettyName>Content Type</prettyName>
+        <relationalStorage>0</relationalStorage>
+        <separator> </separator>
+        <separators>|, </separators>
+        <size>1</size>
+        <unmodifiable>0</unmodifiable>
+        <values>CSS|LESS</values>
+        <classType>com.xpn.xwiki.objects.classes.StaticListClass</classType>
+      </contentType>
+      <name>
+        <disabled>0</disabled>
+        <name>name</name>
+        <number>1</number>
+        <prettyName>Name</prettyName>
+        <size>30</size>
+        <unmodifiable>0</unmodifiable>
+        <classType>com.xpn.xwiki.objects.classes.StringClass</classType>
+      </name>
+      <parse>
+        <disabled>0</disabled>
+        <displayFormType>select</displayFormType>
+        <displayType>yesno</displayType>
+        <name>parse</name>
+        <number>4</number>
+        <prettyName>Parse content</prettyName>
+        <unmodifiable>0</unmodifiable>
+        <classType>com.xpn.xwiki.objects.classes.BooleanClass</classType>
+      </parse>
+      <use>
+        <cache>0</cache>
+        <disabled>0</disabled>
+        <displayType>select</displayType>
+        <freeText>forbidden</freeText>
+        <largeStorage>0</largeStorage>
+        <multiSelect>0</multiSelect>
+        <name>use</name>
+        <number>3</number>
+        <prettyName>Use this extension</prettyName>
+        <relationalStorage>0</relationalStorage>
+        <separator> </separator>
+        <separators>|, </separators>
+        <size>1</size>
+        <unmodifiable>0</unmodifiable>
+        <values>currentPage|onDemand|always</values>
+        <classType>com.xpn.xwiki.objects.classes.StaticListClass</classType>
+      </use>
+    </class>
+    <property>
+      <cache>long</cache>
+    </property>
+    <property>
+      <code>/* The bar naming the documented extension, at the top of the Administrator pages of non-bundled extensions. It
+   stays beside the floating table of contents, since a flex container doesn't flow under floats. */
+.docapp-extension-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5em 1em;
+  padding: .75em 1em;
+  margin-bottom: 1em;
+  border: 1px solid var(--panel-default-border, #ddd);
+  border-left: 4px solid var(--brand-primary);
+  border-radius: 4px;
+  background-color: color-mix(in srgb, var(--brand-primary) 6%, var(--body-bg, #fff));
+}
+
+.docapp-extension-bar &gt; p {
+  margin: 0;
+}
+
+/* The extension name. */
+.docapp-extension-bar-message a {
+  font-weight: bold;
+}
+
+/* The extension icon, when the icon theme is a font. */
+.docapp-extension-bar-message .fa {
+  color: var(--brand-primary);
+}
+</code>
+    </property>
+    <property>
+      <contentType>CSS</contentType>
+    </property>
+    <property>
+      <name>Extension Bar</name>
+    </property>
+    <property>
+      <parse>0</parse>
+    </property>
+    <property>
+      <use>onDemand</use>
     </property>
   </object>
 </xwikidoc>

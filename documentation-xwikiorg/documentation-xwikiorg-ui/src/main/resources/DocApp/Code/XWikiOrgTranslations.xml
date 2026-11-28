@@ -44,6 +44,10 @@ DocApp.Code.DocumentationConfigurationClass_oldestSupportedVersion=Oldest suppor
 DocApp.Code.DocumentationConfigurationClass_oldestSupportedVersion.hint=First version of the current LTS cycle, e.g. 16.10.0. Version macros only mentioning older versions are reported. Empty disables this check.
 DocApp.Code.DocumentationConfigurationClass_nounIngWords=Nouns ending in "ing"
 DocApp.Code.DocumentationConfigurationClass_nounIngWords.hint=Nouns that Reference and Explanation titles and page names can start with, e.g. "Rendering" in "Rendering Macros". One per line. Leave empty for no exception.
+## Bar naming the documented extension, at the top of the Administrator pages of non-bundled extensions
+docapp.xwikiorg.extensionBar.message=This documentation is about the {0} extension.
+docapp.xwikiorg.extensionBar.messages=This documentation is about the following extensions: {0}.
+docapp.xwikiorg.extensionBar.action=Install &amp; versions
 </content>
   <object>
     <name>DocApp.Code.XWikiOrgTranslations</name>
