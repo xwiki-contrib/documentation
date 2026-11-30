@@ -77,6 +77,8 @@ class DocumentationIT
 
     private static final String UIXP_CLASS = "DocApp.Code.UIXPClass";
 
+    private static final String EXTENSION_CLASS = "DocApp.Code.DocumentationExtensionClass";
+
     /**
      * The violation-scenario page. It uses a "clean" page name and title (kebab-case, no reserved words, "reference"
      * type so the title needs no leading verb) so that the only violation reported is the one induced by its content,
@@ -768,7 +770,8 @@ class DocumentationIT
 
     /**
      * Adds a {@code DocApp.Code.DocumentationClass} object to the given page, with a valid summary unless the given
-     * properties set one, so that a missing summary isn't reported on the pages whose violations are asserted.
+     * properties set one, and a {@code DocApp.Code.DocumentationExtensionClass} object holding a Technical ID, so that
+     * neither a missing summary nor a missing Technical ID is reported on the pages whose violations are asserted.
      */
     private static void addDocumentationObject(TestUtils setup, DocumentReference reference, Object... properties)
     {
@@ -777,6 +780,7 @@ class DocumentationIT
             allProperties.addAll(List.of("summary", "Fixture of the functional tests of the application."));
         }
         setup.addObject(reference, DOC_CLASS, allProperties.toArray());
+        setup.addObject(reference, EXTENSION_CLASS, "id", "xwiki:org.xwiki.contrib.documentation:documentation-ui");
     }
 
     /**
