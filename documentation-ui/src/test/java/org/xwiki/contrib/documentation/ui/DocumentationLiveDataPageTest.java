@@ -19,6 +19,9 @@
  */
 package org.xwiki.contrib.documentation.ui;
 
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -100,7 +103,7 @@ class DocumentationLiveDataPageTest extends PageTest
     }
 
     @Test
-    void moreSectionListsMostRecentlyModifiedPagesFirst() throws Exception
+    void moreSectionListsThePagesUnderTheCurrentPageMostRecentlyModifiedFirst() throws Exception
     {
         DocumentReference documentationClass = new DocumentReference(WIKI, CODE_SPACE, "DocumentationClass");
         loadPage(documentationClass);
@@ -114,13 +117,17 @@ class DocumentationLiveDataPageTest extends PageTest
         when(liveDataScriptService.render(any(Map.class))).thenAnswer(this::renderLiveData);
         when(liveDataScriptService.render(any(Map.class), any(Map.class))).thenAnswer(this::renderLiveData);
 
-        XWikiDocument page = createPage(new DocumentReference(WIKI, "Guide", "Page"), "DocumentationSheet");
+        XWikiDocument page =
+            createPage(new DocumentReference(WIKI, List.of("Guide", "page"), "WebHome"), "DocumentationSheet");
         page.newXObject(documentationClass, this.context).setStringValue("type", "reference");
         this.xwiki.saveDocument(page, this.context);
 
         Element liveData = getLiveData(render(page));
         assertEquals("more", liveData.attr("data-id"));
         assertEquals(SORT, liveData.attr("data-sort"));
+        // The location filter matches substrings of the page references: it ends with the space separator so that
+        // the pages of a sibling such as "Guide.page-history" aren't listed.
+        assertEquals("Guide.page.", liveData.attr("data-location"));
     }
 
     /**
@@ -129,8 +136,12 @@ class DocumentationLiveDataPageTest extends PageTest
     private String renderLiveData(InvocationOnMock invocation)
     {
         Map<?, ?> parameters = invocation.getArgument(0);
-        return String.format("<div class=\"liveData\" data-id=\"%s\" data-sort=\"%s\"></div>", parameters.get("id"),
-            parameters.get("sort"));
+        String location = Arrays.stream(String.valueOf(parameters.get("sourceParameters")).split("&"))
+            .filter(parameter -> parameter.startsWith("location="))
+            .map(parameter -> URLDecoder.decode(parameter.substring("location=".length()), StandardCharsets.UTF_8))
+            .findFirst().orElse("");
+        return String.format("<div class=\"liveData\" data-id=\"%s\" data-sort=\"%s\" data-location=\"%s\"></div>",
+            parameters.get("id"), parameters.get("sort"), location);
     }
 
     private Element getLiveData(Document document)

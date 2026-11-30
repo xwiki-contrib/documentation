@@ -196,11 +196,14 @@
   ## - Using the LD script service to compute how many results are returned
   ## - Using a custom LD results page that filters out the current page. We pass a "current" query string parameter to identify the current page.
   #set ($location = $services.model.serialize($doc.documentReference.parent, 'local'))
+  ## The "location" filter matches substrings of the page references, so it ends with the space separator: otherwise
+  ## it would also match the pages of the siblings whose name starts with the name of the current page (e.g. the pages
+  ## under "page-history" for the page "page").
   #set ($sourceParameters = {
     'className' : 'DocApp.Code.DocumentationClass',
     'resultPage' : 'DocApp.Code.DocumentationLiveTableResults',
     'translationPrefix' : 'platform.index.',
-    'location' : "$location",
+    'location' : "${location}.",
     'current' : "$doc.fullName"
   })
   ## Not working for some reason:
