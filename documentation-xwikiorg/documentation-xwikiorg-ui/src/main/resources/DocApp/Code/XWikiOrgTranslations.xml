@@ -48,6 +48,8 @@ DocApp.Code.DocumentationConfigurationClass_nounIngWords.hint=Nouns that Referen
 docapp.xwikiorg.extensionBar.message=This documentation is about the {0} extension.
 docapp.xwikiorg.extensionBar.messages=This documentation is about the following extensions: {0}.
 docapp.xwikiorg.extensionBar.action=Install &amp; versions
+## Warning above the leftover content of a troubleshooting page, in edit mode
+docapp.xwikiorg.troubleshooting.contentNotDisplayed=This content is not displayed, since the page has a Troubleshooting object: move it into the Symptom, Cause and Solution fields above, then empty it.
 </content>
   <object>
     <name>DocApp.Code.XWikiOrgTranslations</name>
