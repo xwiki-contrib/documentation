@@ -55,13 +55,14 @@ import com.xpn.xwiki.doc.XWikiDocument;
 import com.xpn.xwiki.objects.BaseObject;
 
 /**
- * Verify the Highlights field of documentation pages: it should be filled once the page has more than 15 child
- * documentation pages, it must not have more than 6 highlights, and each highlight must be a first-level list item
- * holding a link to the highlighted page. A highlight is described by the summary of the highlighted page, so it
- * should have no nested list item when that page has a summary (the nested item wouldn't be displayed), and one nested
- * list item holding its one-line description otherwise, until the highlighted page gets a summary. The summaries are
- * read whatever the rights of the user saving the page, and these violations are only updated when the page is
- * checked again (for example when it's saved), not when a highlighted page gets or loses its summary.
+ * Verify the Highlights field of documentation pages: it should be filled once the page has more than 15 descendant
+ * documentation pages (the pages located under it at any depth, which its "More" section lists), it must not have
+ * more than 6 highlights, and each highlight must be a first-level list item holding a link to the highlighted page.
+ * A highlight is described by the summary of the highlighted page, so it should have no nested list item when that
+ * page has a summary (the nested item wouldn't be displayed), and one nested list item holding its one-line
+ * description otherwise, until the highlighted page gets a summary. The summaries are read whatever the rights of the
+ * user saving the page, and these violations are only updated when the page is checked again (for example when it's
+ * saved), not when a highlighted page gets or loses its summary, or when a page is added or removed under it.
  *
  * @version $Id$
  * @since 1.15
@@ -74,7 +75,9 @@ public class HighlightsCheck extends AbstractXDOMDocumentationCheck
     private static final int MAX_HIGHLIGHTS = 6;
 
     /**
-     * Highlights are recommended once a page has more child pages than this.
+     * Highlights are recommended once a page has more descendant pages than this, which is the number of pages
+     * displayed by default by the Live Data of the "More" section listing them: past it, readers have to filter or go
+     * to the next Live Data page to see the other pages.
      */
     private static final int HIGHLIGHTS_THRESHOLD = 15;
 
@@ -87,17 +90,15 @@ public class HighlightsCheck extends AbstractXDOMDocumentationCheck
     private static final String DEFAULT_DOCUMENT_NAME = "WebHome";
 
     /**
-     * Count the direct child pages that are documentation pages: the nested pages (home pages of the direct child
-     * spaces) and the terminal pages of the page's own space. Only documentation pages count, so that technical
-     * children don't push a page over the threshold.
+     * Count the descendant pages that are documentation pages, i.e. the pages listed by the "More" section: the
+     * terminal pages of the page's own space and all the pages of the spaces located under it, at any depth. Only
+     * documentation pages count, so that technical pages don't push a page over the threshold.
      */
-    private static final String CHILD_PAGE_COUNT_QUERY = "select count(distinct doc.fullName) "
+    private static final String DESCENDANT_PAGE_COUNT_QUERY = "select count(distinct doc.fullName) "
         + "from XWikiDocument doc, BaseObject obj "
         + "where obj.name = doc.fullName and obj.className = 'DocApp.Code.DocumentationClass' "
         + "and doc.translation = 0 "
-        + "and ((doc.space = :space and doc.name <> 'WebHome') "
-        + "or (doc.name = 'WebHome' and doc.space in "
-        + "(select space.reference from XWikiSpace space where space.parent = :space)))";
+        + "and ((doc.space = :space and doc.name <> 'WebHome') or doc.space like :descendantSpaces)";
 
     @Inject
     @Named("plain/1.0")
@@ -123,7 +124,7 @@ public class HighlightsCheck extends AbstractXDOMDocumentationCheck
 
         BaseObject docObject = document.getXObject(DOCUMENTATION_CLASS_REFERENCE);
         if (docObject != null && StringUtils.isBlank(docObject.getLargeStringValue(HIGHLIGHTS_PROPERTY))) {
-            checkChildPageCount(document.getDocumentReference(), violations);
+            checkDescendantPageCount(document.getDocumentReference(), violations);
         }
 
         XDOM highlightsXDOM =
@@ -143,27 +144,32 @@ public class HighlightsCheck extends AbstractXDOMDocumentationCheck
         return violations;
     }
 
-    private void checkChildPageCount(DocumentReference documentReference, List<DocumentationViolation> violations)
+    private void checkDescendantPageCount(DocumentReference documentReference,
+        List<DocumentationViolation> violations)
     {
-        // A terminal page cannot have child pages.
+        // A terminal page cannot have descendant pages.
         if (!DEFAULT_DOCUMENT_NAME.equals(documentReference.getName())) {
             return;
         }
 
         try {
-            List<Long> result = this.queryManager.<Long>createQuery(CHILD_PAGE_COUNT_QUERY, Query.HQL)
-                .bindValue("space", this.localSerializer.serialize(documentReference.getLastSpaceReference()))
+            String space = this.localSerializer.serialize(documentReference.getLastSpaceReference());
+            List<Long> result = this.queryManager.<Long>createQuery(DESCENDANT_PAGE_COUNT_QUERY, Query.HQL)
+                .bindValue("space", space)
+                .bindValue("descendantSpaces").literal(space + '.').anyChars().query()
                 .setWiki(documentReference.getWikiReference().getName())
                 .execute();
-            long childPageCount = result.get(0);
-            if (childPageCount > HIGHLIGHTS_THRESHOLD) {
+            if (result.get(0) > HIGHLIGHTS_THRESHOLD) {
+                // The number of descendant pages isn't part of the context, so that a false positive mark survives
+                // pages being added or removed under the page (the mark is kept as long as the context is the same).
                 violations.add(new DocumentationViolation(String.format(
-                    "Highlights are recommended for pages with more than %s child pages, to guide readers to the "
-                        + "most important ones.", HIGHLIGHTS_THRESHOLD),
-                    String.format("Child pages: [%s]", childPageCount), DocumentationViolationSeverity.WARNING));
+                    "Highlights are recommended for pages with more than %s descendant pages, to guide readers to "
+                        + "the most important ones.", HIGHLIGHTS_THRESHOLD),
+                    String.format("Descendant pages: more than %s", HIGHLIGHTS_THRESHOLD),
+                    DocumentationViolationSeverity.WARNING));
             }
         } catch (QueryException e) {
-            this.logger.warn("Failed to count the child pages of [{}]. Ignoring the Highlights recommendation. "
+            this.logger.warn("Failed to count the descendant pages of [{}]. Ignoring the Highlights recommendation. "
                 + ROOT_ERROR_CAUSE, documentReference, ExceptionUtils.getRootCauseMessage(e));
         }
     }

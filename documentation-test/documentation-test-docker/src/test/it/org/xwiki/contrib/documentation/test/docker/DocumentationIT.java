@@ -393,23 +393,37 @@ class DocumentationIT
 
     @Test
     @Order(11)
-    void recommendsHighlightsOnPagesWithManyChildPages(TestUtils setup)
+    void recommendsHighlightsOnPagesWithManyDescendantPages(TestUtils setup)
     {
-        // The highlights check counts the child documentation pages with a database query, which the unit tests can
-        // only mock. The hub page gets 15 child documentation pages, nested and terminal, plus a child page that is not
-        // a documentation page and must not count: being at the threshold, it gets no recommendation.
+        // The highlights check counts the descendant documentation pages with a database query, which the unit tests
+        // can only mock. The hub page gets 15 descendant documentation pages: nested and terminal child pages, and
+        // pages located deeper under a nested child page, plus a child page that is not a documentation page and must
+        // not count. Being at the threshold, it gets no recommendation.
         List<String> hubSpace = space("hub-sample");
         DocumentReference hubReference = new DocumentReference("xwiki", hubSpace, "WebHome");
         setup.deletePage(hubReference, true);
-        for (int i = 1; i <= 8; i++) {
+        // A page located next to the hub, whose name starts with the name of the hub, must not count.
+        DocumentReference siblingReference = new DocumentReference("xwiki", space("hub-sample-sibling"), "WebHome");
+        setup.deletePage(siblingReference, true);
+        setup.createPage(siblingReference, "", "Hub sample sibling", "xwiki/2.1");
+        addDocumentationObject(setup, siblingReference, "type", "reference");
+        for (int i = 1; i <= 4; i++) {
             List<String> childSpace = space("hub-sample", "nested-" + i);
             setup.createPage(childSpace, "WebHome", "", "Nested " + i, "xwiki/2.1");
             addDocumentationObject(setup, new DocumentReference("xwiki", childSpace, "WebHome"), "type", "reference");
         }
+        for (int i = 1; i <= 4; i++) {
+            List<String> grandchildSpace = space("hub-sample", "nested-1", "deeper-" + i);
+            setup.createPage(grandchildSpace, "WebHome", "", "Deeper " + i, "xwiki/2.1");
+            addDocumentationObject(setup, new DocumentReference("xwiki", grandchildSpace, "WebHome"), "type",
+                "reference");
+        }
         for (int i = 1; i <= 7; i++) {
-            DocumentReference childReference = new DocumentReference("xwiki", hubSpace, "terminal-" + i);
-            setup.createPage(childReference, "", "Terminal " + i, "xwiki/2.1");
-            addDocumentationObject(setup, childReference, "type", "reference");
+            DocumentReference descendantReference = i <= 4
+                ? new DocumentReference("xwiki", hubSpace, "terminal-" + i)
+                : new DocumentReference("xwiki", space("hub-sample", "nested-2"), "terminal-" + i);
+            setup.createPage(descendantReference, "", "Terminal " + i, "xwiki/2.1");
+            addDocumentationObject(setup, descendantReference, "type", "reference");
         }
         setup.createPage(new DocumentReference("xwiki", hubSpace, "plain-child"), "", "Plain child", "xwiki/2.1");
         setup.createPage(hubSpace, "WebHome", "", "Hub sample", "xwiki/2.1");
@@ -417,12 +431,14 @@ class DocumentationIT
 
         setup.gotoPage(hubReference);
         assertFalse(new DocumentationViewPage().hasWarningValidationBox(),
-            "No recommendation expected for a page with 15 child documentation pages");
+            "No recommendation expected for a page with 15 descendant documentation pages");
 
-        // A 16th child documentation page puts the hub over the threshold, reported on the next save of the hub.
-        DocumentReference lastChildReference = new DocumentReference("xwiki", hubSpace, "terminal-8");
-        setup.createPage(lastChildReference, "", "Terminal 8", "xwiki/2.1");
-        addDocumentationObject(setup, lastChildReference, "type", "reference");
+        // A 16th descendant documentation page, deep under the hub, puts the hub over the threshold, reported on the
+        // next save of the hub.
+        DocumentReference lastDescendantReference =
+            new DocumentReference("xwiki", space("hub-sample", "nested-1", "deeper-1"), "terminal-8");
+        setup.createPage(lastDescendantReference, "", "Terminal 8", "xwiki/2.1");
+        addDocumentationObject(setup, lastDescendantReference, "type", "reference");
         WikiEditPage.gotoPage(hubReference).clickSaveAndView();
 
         setup.gotoPage(hubReference);
@@ -430,10 +446,10 @@ class DocumentationIT
         assertTrue(viewPage.hasWarningValidationBox(), "Expected the on-page warning validation box to be displayed");
         viewPage.openDocumentationTab();
         String tabContent = viewPage.getDocumentationTabContent();
-        assertTrue(tabContent.contains("Highlights are recommended for pages with more than 15 child pages"),
+        assertTrue(tabContent.contains("Highlights are recommended for pages with more than 15 descendant pages"),
             "The Documentation tab should list the Highlights recommendation, but got:\n" + tabContent);
-        assertTrue(tabContent.contains("Child pages: [16]"),
-            "The Documentation tab should give the number of child pages, but got:\n" + tabContent);
+        assertTrue(tabContent.contains("Descendant pages: more than 15"),
+            "The Documentation tab should give the context of the Highlights recommendation, but got:\n" + tabContent);
     }
 
     @Test

@@ -36,6 +36,7 @@ import org.xwiki.model.reference.DocumentReference;
 import org.xwiki.query.Query;
 import org.xwiki.query.QueryException;
 import org.xwiki.query.QueryManager;
+import org.xwiki.query.internal.DefaultQueryParameter;
 import org.xwiki.rendering.block.XDOM;
 import org.xwiki.rendering.macro.MacroContentParser;
 import org.xwiki.rendering.macro.MacroExecutionException;
@@ -82,8 +83,8 @@ class HighlightsCheckTest
 
     private static final DocumentReference INSTALL_REFERENCE = new DocumentReference("wiki", "Space", "Install");
 
-    private static final String THRESHOLD_MESSAGE = "Highlights are recommended for pages with more than 15 child "
-        + "pages, to guide readers to the most important ones.";
+    private static final String THRESHOLD_MESSAGE = "Highlights are recommended for pages with more than 15 "
+        + "descendant pages, to guide readers to the most important ones.";
 
     private static final DocumentReference NESTED_REFERENCE =
         new DocumentReference("wiki", List.of("documentation", "xs", "dev", "front-end"), "WebHome");
@@ -149,21 +150,26 @@ class HighlightsCheckTest
         return this.oldcore.getMocker().getInstance(DocumentationCheck.class, "highlights");
     }
 
+    private DefaultQueryParameter descendantSpaces;
+
     @SuppressWarnings("unchecked")
-    private Query mockChildPageCount(long count) throws Exception
+    private Query mockDescendantPageCount(long count) throws Exception
     {
         Query query = mock(Query.class);
         when(this.queryManager.createQuery(any(String.class), eq(Query.HQL))).thenReturn(query);
         when(query.bindValue(any(String.class), any())).thenReturn(query);
+        this.descendantSpaces = new DefaultQueryParameter(query);
+        when(query.bindValue("descendantSpaces")).thenReturn(this.descendantSpaces);
         when(query.setWiki(any())).thenReturn(query);
         when(query.execute()).thenReturn(List.of(count));
         return query;
     }
 
-    private void assertThresholdWarning(DocumentationViolation violation, long childPageCount)
+    private void assertThresholdWarning(DocumentationViolation violation)
     {
         assertEquals(THRESHOLD_MESSAGE, violation.getViolationMessage());
-        assertEquals("Child pages: [" + childPageCount + "]", violation.getViolationContext());
+        // The number of descendant pages isn't part of the context, so that a false positive mark survives its changes.
+        assertEquals("Descendant pages: more than 15", violation.getViolationContext());
         assertEquals(DocumentationViolationSeverity.WARNING, violation.getViolationSeverity());
     }
 
@@ -311,50 +317,53 @@ class HighlightsCheckTest
     }
 
     @Test
-    void checkWhenManyChildPagesAndNoHighlights() throws Exception
+    void checkWhenManyDescendantPagesAndNoHighlights() throws Exception
     {
-        Query query = mockChildPageCount(16);
+        Query query = mockDescendantPageCount(16);
 
         List<DocumentationViolation> violations = getChecker().check(createNestedDocument(""));
 
         assertEquals(1, violations.size());
-        assertThresholdWarning(violations.get(0), 16);
+        assertThresholdWarning(violations.get(0));
         verify(query).bindValue("space", "documentation.xs.dev.front-end");
+        // All the pages of the spaces located under the page's space, at any depth.
+        assertEquals(new DefaultQueryParameter(query).literal("documentation.xs.dev.front-end.").anyChars(),
+            this.descendantSpaces);
         verify(query).setWiki("wiki");
     }
 
     @Test
-    void checkWhenManyChildPagesAndBlankHighlights() throws Exception
+    void checkWhenManyDescendantPagesAndBlankHighlights() throws Exception
     {
-        mockChildPageCount(24);
+        mockDescendantPageCount(24);
 
         List<DocumentationViolation> violations = getChecker().check(createNestedDocument(" \n "));
 
         assertEquals(1, violations.size());
-        assertThresholdWarning(violations.get(0), 24);
+        assertThresholdWarning(violations.get(0));
     }
 
     @Test
-    void checkWhenChildPagesAtThreshold() throws Exception
+    void checkWhenDescendantPagesAtThreshold() throws Exception
     {
-        mockChildPageCount(15);
+        mockDescendantPageCount(15);
 
         assertEquals(0, getChecker().check(createNestedDocument("")).size());
     }
 
     @Test
-    void checkWhenManyChildPagesAndHighlights() throws Exception
+    void checkWhenManyDescendantPagesAndHighlights() throws Exception
     {
-        mockChildPageCount(16);
+        mockDescendantPageCount(16);
 
         assertEquals(0, getChecker().check(createNestedDocument(highlights(6))).size());
         verify(this.queryManager, never()).createQuery(any(String.class), any(String.class));
     }
 
     @Test
-    void checkChildPagesWhenNoDocumentationObjectOrTerminalPage() throws Exception
+    void checkDescendantPagesWhenNoDocumentationObjectOrTerminalPage() throws Exception
     {
-        mockChildPageCount(16);
+        mockDescendantPageCount(16);
 
         assertEquals(0, getChecker().check(createNestedDocument(null)).size());
         assertEquals(0, getChecker().check(createDocument("")).size());
@@ -362,13 +371,13 @@ class HighlightsCheckTest
     }
 
     @Test
-    void checkWhenChildPageCountFails() throws Exception
+    void checkWhenDescendantPageCountFails() throws Exception
     {
         when(this.queryManager.createQuery(any(String.class), eq(Query.HQL)))
             .thenThrow(new QueryException("query failed", null, null));
 
         assertEquals(0, getChecker().check(createNestedDocument("")).size());
-        assertEquals("Failed to count the child pages of [wiki:documentation.xs.dev.front-end.WebHome]. Ignoring "
+        assertEquals("Failed to count the descendant pages of [wiki:documentation.xs.dev.front-end.WebHome]. Ignoring "
             + "the Highlights recommendation. Root error cause: [QueryException: query failed]",
             this.logCapture.getMessage(0));
     }
