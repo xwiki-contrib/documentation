@@ -61,7 +61,12 @@ public class TopLevelPageCheck implements DocumentationCheck
 
     private static final Set<String> SECTIONS = Set.of("xs", "extensions");
 
-    private static final int TOP_LEVEL_DEPTH = 4;
+    /**
+     * The number of spaces of the audience pages, i.e. {@code documentation.<xs|extensions>.<user|admin|dev>}.
+     */
+    private static final int AUDIENCE_SPACE_COUNT = 3;
+
+    private static final String WEB_HOME = "WebHome";
 
     private static final int MAX_TITLE_WORDS = 3;
 
@@ -113,12 +118,25 @@ public class TopLevelPageCheck implements DocumentationCheck
      */
     static boolean isTopLevelPage(DocumentReference reference)
     {
+        return WEB_HOME.equals(reference.getName()) && getLevel(reference) == 1;
+    }
+
+    /**
+     * @param reference the reference of a page
+     * @return the level of the page below its audience page ({@code documentation.<xs|extensions>.<user|admin|dev>}),
+     *     1 for a top-level page (nested or terminal page located right under the audience page), each nesting adding
+     *     a level, or 0 when the page is not located under an audience page (the audience page itself included)
+     */
+    static int getLevel(DocumentReference reference)
+    {
         List<String> spaces =
             reference.getSpaceReferences().stream().map(EntityReference::getName).toList();
-        if (!"WebHome".equals(reference.getName()) || spaces.size() != TOP_LEVEL_DEPTH) {
-            return false;
+        if (spaces.size() < AUDIENCE_SPACE_COUNT || !"documentation".equals(spaces.get(0))
+            || !SECTIONS.contains(spaces.get(1)) || !AUDIENCES.contains(spaces.get(2)))
+        {
+            return 0;
         }
-        return "documentation".equals(spaces.get(0)) && SECTIONS.contains(spaces.get(1))
-            && AUDIENCES.contains(spaces.get(2));
+        // A nested page is located at the level of its last space, a terminal page one level below.
+        return spaces.size() - AUDIENCE_SPACE_COUNT + (WEB_HOME.equals(reference.getName()) ? 0 : 1);
     }
 }
