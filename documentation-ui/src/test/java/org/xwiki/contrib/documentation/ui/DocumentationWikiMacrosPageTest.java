@@ -132,6 +132,19 @@ class DocumentationWikiMacrosPageTest extends PageTest
     }
 
     @Test
+    void shortcutMacroDisplaysAJoiningWordAsAKeyWhereAKeyIsExpected() throws Exception
+    {
+        Document document = render("{{shortcut}}Ctrl + / or Meta + /{{/shortcut}} {{shortcut}}Ctrl + +{{/shortcut}} "
+            + "{{shortcut}}or then x{{/shortcut}}");
+
+        List<Element> shortcuts = document.select("p > span.shortcut");
+        assertEquals(3, shortcuts.size(), document.html());
+        assertEquals("<kbd>Ctrl</kbd> + <kbd>/</kbd> or <kbd>Meta</kbd> + <kbd>/</kbd>", shortcuts.get(0).html());
+        assertEquals("<kbd>Ctrl</kbd> + <kbd>+</kbd>", shortcuts.get(1).html());
+        assertEquals("<kbd>or</kbd> then <kbd>x</kbd>", shortcuts.get(2).html());
+    }
+
+    @Test
     void shortcutMacroWorksInATableCell() throws Exception
     {
         Document document = render("|=Shortcut|=Action\n|{{shortcut}}F2{{/shortcut}}|Rename");

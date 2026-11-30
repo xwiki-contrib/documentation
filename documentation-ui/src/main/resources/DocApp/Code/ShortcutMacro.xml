@@ -454,7 +454,8 @@ Results in:
       <code>{{velocity}}
 #set ($discard = $xwiki.ssx.use($wikimacro.doc.documentReference))
 ## The words joining the keys are written as plain text, all the other words are keys. The words are separated by
-## spaces, so a key can't hold a space.
+## spaces, so a key can't hold a space. A joining word only joins two keys, so where a key is expected (the first word,
+## or the word after another joining word) it is a key, e.g. the "/" of "Ctrl + /".
 #set ($joiningWords = ['+', ',', '/', 'or', 'then'])
 #set ($words = $stringtool.split("$!wikimacro.content"))
 #set ($targetSyntax = $wikimacro.context.transformationContext.targetSyntax)
@@ -466,13 +467,16 @@ Results in:
 $services.rendering.escape($stringtool.join($words, ' '), $services.rendering.resolveSyntax('xwiki/2.1'))##
 #else
   #set ($shortcutHTML = [])
+  #set ($keyExpected = true)
   #foreach ($word in $words)
     ## The XML escaping covers the opening curly bracket too, so that the content can't close the HTML macro below.
     #set ($wordHTML = $escapetool.xml($word))
-    #if ($joiningWords.contains($word.toLowerCase()))
+    #if (!$keyExpected &amp;&amp; $joiningWords.contains($word.toLowerCase()))
       #set ($discard = $shortcutHTML.add($wordHTML))
+      #set ($keyExpected = true)
     #else
       #set ($discard = $shortcutHTML.add("&lt;kbd&gt;$wordHTML&lt;/kbd&gt;"))
+      #set ($keyExpected = false)
     #end
   #end
 {{html clean="false"}}&lt;span class="shortcut"&gt;$stringtool.join($shortcutHTML, ' ')&lt;/span&gt;{{/html}}##
@@ -480,7 +484,7 @@ $services.rendering.escape($stringtool.join($words, ' '), $services.rendering.re
 {{/velocity}}</code>
     </property>
     <property>
-      <contentDescription>The keys of the shortcut, separated by spaces, along with the words joining them: "+", ",", "/", "or" and "then". For example: "Ctrl + M or Meta + M".</contentDescription>
+      <contentDescription>The keys of the shortcut, separated by spaces, along with the words joining them: "+", ",", "/", "or" and "then". A joining word written where a key is expected is a key. For example: "Ctrl + M or Meta + M", "Ctrl + /".</contentDescription>
     </property>
     <property>
       <contentJavaType>java.lang.String</contentJavaType>
