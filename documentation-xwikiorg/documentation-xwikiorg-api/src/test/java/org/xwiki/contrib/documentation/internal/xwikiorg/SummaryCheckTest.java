@@ -81,10 +81,15 @@ class SummaryCheckTest
 
     @ParameterizedTest
     @ValueSource(strings = {
-        // The examples of the proposal (https://forum.xwiki.org/t/19107).
-        "Its highlighting style and the largest attachment it accepts as source.",
+        // Examples of the Documentation Guide.
+        "The code macro takes its highlighting style from the configuration, and accepts attachments up to a "
+            + "maximum size as source.",
         "Make every existing code macro highlight with Prism.js by installing one extension.",
-        "The two ways a Java component can extend the code macro: new sources of code and new languages.",
+        "A Java component can extend the code macro in two ways: with new sources of code and with new languages.",
+        // A word starting with a pronoun isn't a pronoun, and neither is the IT acronym.
+        "Items of the list keep their order.",
+        "Theme colors come from the skin.",
+        "IT administrators restrict the rights of the guests.",
         // Abbreviations don't end a sentence.
         "Script macros, e.g. Velocity and Groovy, vs. Python ones."
     })
@@ -171,6 +176,25 @@ class SummaryCheckTest
 
     @ParameterizedTest
     @ValueSource(strings = {
+        "Its highlighting style and the largest attachment it accepts as source.",
+        "their order decides which one wins.",
+        "It\u2019s converted to the MathJax macro.",
+        "They are only imported as styled groups.",
+        "\"Its\" style comes from the configuration.",
+        "(Her) profile is shown."
+    })
+    void checkWhenSummaryStartsWithPronoun(String summary)
+    {
+        List<DocumentationViolation> violations = check("Code Macro Configuration Properties", summary);
+
+        assertEquals(1, violations.size());
+        assertWarning(violations.get(0), "The summary is displayed as the first paragraph of the page, so it must "
+            + "have its own subject: don't start it with a pronoun referring to the title, such as \"Its\".",
+            "Summary: [" + summary + "]");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
         // The failing example of the proposal: plurals and stop words don't make a summary say more.
         "The configuration properties of the code macro.",
         "Code macro configuration property, and its macro."
@@ -194,8 +218,10 @@ class SummaryCheckTest
     @Test
     void checkReportsAllTheViolations()
     {
-        String summary = "This page describes the code macros. " + "Code macros ".repeat(12) + "[[and more>>Page]].";
+        // "This page" and a pronoun both have to start the summary, so at most 5 of the 6 rules break together.
+        String content = " describes the code macros. " + "Code macros ".repeat(12) + "[[and more>>Page]].";
 
-        assertEquals(5, check("Code Macros", summary).size());
+        assertEquals(5, check("Code Macros", "This page" + content).size());
+        assertEquals(5, check("Code Macros", "Its page" + content).size());
     }
 }

@@ -22,6 +22,7 @@ package org.xwiki.contrib.documentation.internal.xwikiorg;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -45,7 +46,8 @@ import com.xpn.xwiki.objects.BaseObject;
  * {@code DocApp.Code.DocumentationClass} object), displayed as their first paragraph, in the More and Documentation
  * live data, and in the Highlights of their parent: it must be present, be a single plain-text sentence of at most
  * {@value #MAX_LENGTH} characters, describe the content rather than the page (no "This page describes…" or "Learn how
- * to…"), and say something that the title doesn't, so it must not be mostly made of the words of the title.
+ * to…"), have its own subject rather than start with a pronoun referring to the title (no "Its…"), and say something
+ * that the title doesn't, so it must not be mostly made of the words of the title.
  * <p>
  * All the violations are warnings, so that existing pages can get a summary over time.
  *
@@ -81,6 +83,14 @@ public class SummaryCheck implements DocumentationCheck
         Pattern.compile("^(this (page|document|section|tutorial|guide)\\b|learn how\\b)", Pattern.CASE_INSENSITIVE);
 
     /**
+     * The pronouns referring to the title of the page, which have nothing to refer to when the summary is read as the
+     * first paragraph of the page, possibly after an opening quote or parenthesis. Only the first letter may be upper
+     * case, so that the "IT" acronym isn't taken for "It".
+     */
+    private static final Pattern LEADING_PRONOUN = Pattern.compile(
+        "^[\"'(\u201C\u2018]?([Ii]ts?|[Tt]he(ir|y|m)|[Hh](is|er))(?![\\p{L}\\p{N}])");
+
+    /**
      * Wiki syntax for links and macros, and URLs, which a plain-text summary displays as is.
      */
     private static final Pattern MARKUP = Pattern.compile("\\[\\[|\\{\\{|://");
@@ -93,6 +103,17 @@ public class SummaryCheck implements DocumentationCheck
     private static final Set<String> STOP_WORDS = Set.of("a", "an", "and", "are", "as", "at", "be", "by", "can",
         "for", "from", "how", "in", "into", "is", "it", "its", "of", "on", "or", "that", "the", "their", "this", "to",
         "with", "you", "your");
+
+    /**
+     * The rules a summary breaks when it matches a pattern, with the message of the violation, in reporting order.
+     */
+    private static final List<Map.Entry<Pattern, String>> PATTERN_RULES = List.of(
+        Map.entry(SENTENCE_BREAK, "The summary must be a single sentence."),
+        Map.entry(MARKUP, "The summary is plain text: links, macros and URLs are displayed as is."),
+        Map.entry(PAGE_DESCRIPTION,
+            "The summary must describe the content, not the page: don't start it with \"This page\" or \"Learn how\"."),
+        Map.entry(LEADING_PRONOUN, "The summary is displayed as the first paragraph of the page, so it must have its "
+            + "own subject: don't start it with a pronoun referring to the title, such as \"Its\"."));
 
     @Override
     public List<DocumentationViolation> check(XWikiDocument document)
@@ -118,19 +139,11 @@ public class SummaryCheck implements DocumentationCheck
                 "The summary must not be longer than %s characters, while it has %s.", MAX_LENGTH, summary.length()),
                 context, DocumentationViolationSeverity.WARNING));
         }
-        if (SENTENCE_BREAK.matcher(summary).find()) {
-            violations.add(new DocumentationViolation("The summary must be a single sentence.", context,
-                DocumentationViolationSeverity.WARNING));
-        }
-        if (MARKUP.matcher(summary).find()) {
-            violations.add(new DocumentationViolation(
-                "The summary is plain text: links, macros and URLs are displayed as is.", context,
-                DocumentationViolationSeverity.WARNING));
-        }
-        if (PAGE_DESCRIPTION.matcher(summary).find()) {
-            violations.add(new DocumentationViolation(
-                "The summary must describe the content, not the page: don't start it with \"This page\" or \"Learn "
-                    + "how\".", context, DocumentationViolationSeverity.WARNING));
+        for (Map.Entry<Pattern, String> rule : PATTERN_RULES) {
+            if (rule.getKey().matcher(summary).find()) {
+                violations.add(
+                    new DocumentationViolation(rule.getValue(), context, DocumentationViolationSeverity.WARNING));
+            }
         }
         if (isMostlyTitle(summary, document.getTitle())) {
             violations.add(new DocumentationViolation(
