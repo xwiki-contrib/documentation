@@ -22,6 +22,7 @@ org.xwiki.contrib.documentation.internal.xwikiorg.FAQEntryHeadingCheck
 org.xwiki.contrib.documentation.internal.xwikiorg.GitHubSCMLinkCheck
 org.xwiki.contrib.documentation.internal.xwikiorg.PlantUMLThemeCheck
 org.xwiki.contrib.documentation.internal.xwikiorg.HighlightsCheck
+org.xwiki.contrib.documentation.internal.xwikiorg.ChildPagesCheck
 org.xwiki.contrib.documentation.internal.xwikiorg.RelatedLinkLabelCheck
 org.xwiki.contrib.documentation.internal.xwikiorg.ScriptMacroCheck
 org.xwiki.contrib.documentation.internal.xwikiorg.InlineStyleCheck

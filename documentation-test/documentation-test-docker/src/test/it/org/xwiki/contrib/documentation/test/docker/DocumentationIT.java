@@ -37,6 +37,7 @@ import org.xwiki.contrib.documentation.test.po.DocumentationViewPage;
 import org.xwiki.livedata.test.po.TableLayoutElement;
 import org.xwiki.model.reference.DocumentReference;
 import org.xwiki.repository.test.SolrTestUtils;
+import org.xwiki.rest.model.jaxb.Page;
 import org.xwiki.test.docker.junit5.TestConfiguration;
 import org.xwiki.test.docker.junit5.UITest;
 import org.xwiki.test.ui.TestUtils;
@@ -95,6 +96,9 @@ class DocumentationIT
     private static final String PAGE_TITLE_COLUMN = "Page Title";
 
     private static final String CHECK_COLUMN = "Check";
+
+    private static final String MAX_CHILD_PAGES_MESSAGE =
+        "Documentation pages should have at most 20 direct child pages";
 
     private static final String SEVERITY_COLUMN = "Severity";
 
@@ -671,6 +675,52 @@ class DocumentationIT
         setup.createPage(reference, "{{image reference=\"foo.png\"/}}", title, "xwiki/2.1");
         addDocumentationObject(setup, reference, "type", "reference");
         return reference;
+    }
+
+    @Test
+    @Order(18)
+    void warnsAboutPagesWithTooManyDirectChildPages(TestUtils setup) throws Exception
+    {
+        // The maximum number of direct child pages check counts the pages displayed in the navigation tree with
+        // database queries, which the unit tests can only mock. The page gets 20 direct child pages: terminal pages,
+        // nested pages and a child space without home page, and pages that must not count: a hidden child page, a
+        // WebPreferences page and a page located deeper.
+        List<String> wideSpace = space("wide-sample");
+        DocumentReference wideReference = new DocumentReference("xwiki", wideSpace, "WebHome");
+        setup.deletePage(wideReference, true);
+        for (int i = 1; i <= 10; i++) {
+            if (i == 10) {
+                setup.createPage(space("wide-sample", "nested-" + i), "terminal", "", "No home page", "xwiki/2.1");
+            } else {
+                setup.createPage(space("wide-sample", "nested-" + i), "WebHome", "", "Nested " + i, "xwiki/2.1");
+            }
+            setup.createPage(new DocumentReference("xwiki", wideSpace, "terminal-" + i), "", "Terminal " + i,
+                "xwiki/2.1");
+        }
+        setup.createPage(new DocumentReference("xwiki", space("wide-sample", "nested-1"), "deeper"), "", "Deeper",
+            "xwiki/2.1");
+        Page hiddenChild = setup.rest().page(new DocumentReference("xwiki", wideSpace, "hidden-child"));
+        hiddenChild.setHidden(true);
+        setup.rest().save(hiddenChild);
+        setup.createPage(new DocumentReference("xwiki", wideSpace, "WebPreferences"), "", "", "xwiki/2.1");
+        setup.createPage(wideSpace, "WebHome", "", "Wide sample", "xwiki/2.1");
+        addDocumentationObject(setup, wideReference, "type", "reference");
+
+        setup.gotoPage(wideReference);
+        DocumentationViewPage viewPage = new DocumentationViewPage();
+        viewPage.openDocumentationTab();
+        String tabContent = viewPage.getDocumentationTabContent();
+        assertFalse(tabContent.contains(MAX_CHILD_PAGES_MESSAGE),
+            "No warning expected for a page with 20 direct child pages, but got:\n" + tabContent);
+
+        // A 21st direct child page puts the page over the maximum, reported on the next save of the page.
+        setup.createPage(new DocumentReference("xwiki", wideSpace, "terminal-11"), "", "Terminal 11", "xwiki/2.1");
+        WikiEditPage.gotoPage(wideReference).clickSaveAndView();
+        viewPage = new DocumentationViewPage();
+        viewPage.openDocumentationTab();
+        tabContent = viewPage.getDocumentationTabContent();
+        assertTrue(tabContent.contains(MAX_CHILD_PAGES_MESSAGE),
+            "The Documentation tab should list the maximum number of child pages warning, but got:\n" + tabContent);
     }
 
     private static void setOldestSupportedVersion(String version)
