@@ -37,7 +37,7 @@ public enum DocumentationViolationSeverity
      */
     WARNING("Warning");
 
-    private String displayText;
+    private final String displayText;
 
     /**
      * @param displayText the text to display in the UI (has to match "severity" xproperty values of the

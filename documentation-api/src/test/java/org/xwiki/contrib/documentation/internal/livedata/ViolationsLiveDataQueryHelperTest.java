@@ -109,8 +109,8 @@ class ViolationsLiveDataQueryHelperTest
     void getViolationsWithoutFilterNorSort() throws Exception
     {
         Query query = mockQuery(SELECT + FROM + WHERE + ORDER_BY);
-        Object[] first = new Object[] {"Space.Page", 1};
-        Object[] second = new Object[] {"Space.Page", 2};
+        Object[] first = {"Space.Page", 1};
+        Object[] second = {"Space.Page", 2};
         when(query.execute()).thenReturn(List.of(first, second));
         DocumentReference reference = new DocumentReference("wiki", "Space", "Page");
         when(this.resolver.resolve("Space.Page")).thenReturn(reference);
@@ -132,10 +132,10 @@ class ViolationsLiveDataQueryHelperTest
     void getViolationsOnlyListsTheViolationsOfViewablePages() throws Exception
     {
         Query query = mockQuery(SELECT + FROM + WHERE + ORDER_BY);
-        Object[] viewable1 = new Object[] {"Space.Viewable", 0};
-        Object[] notViewable1 = new Object[] {"Space.NotViewable", 0};
-        Object[] notViewable2 = new Object[] {"Space.NotViewable", 1};
-        Object[] viewable2 = new Object[] {"Space.Viewable", 1};
+        Object[] viewable1 = {"Space.Viewable", 0};
+        Object[] notViewable1 = {"Space.NotViewable", 0};
+        Object[] notViewable2 = {"Space.NotViewable", 1};
+        Object[] viewable2 = {"Space.Viewable", 1};
         when(query.execute()).thenReturn(List.of(viewable1, notViewable1, notViewable2, viewable2));
         DocumentReference viewableReference = new DocumentReference("wiki", "Space", "Viewable");
         DocumentReference notViewableReference = new DocumentReference("wiki", "Space", "NotViewable");

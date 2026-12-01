@@ -27,11 +27,11 @@ package org.xwiki.contrib.documentation;
  */
 public class DocumentationViolation
 {
-    private String violationMessage;
+    private final String violationMessage;
 
-    private String violationContext;
+    private final String violationContext;
 
-    private DocumentationViolationSeverity violationSeverity;
+    private final DocumentationViolationSeverity violationSeverity;
 
     /**
      * @param violationMessage see {@link #getViolationMessage()}

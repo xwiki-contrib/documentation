@@ -138,8 +138,11 @@ class DocumentationIT
         addDocumentationObject(setup, GUIDE_REFERENCE,
             "type", "howto",
             "summary", "MyGuideSummary",
-            "highlights", "* [[Child A>>doc:.child-a.WebHome]]\n** MyIgnoredDescription\n"
-                + "* [[Child B>>doc:.child-b.WebHome]]\n** MyChildBDescription",
+            "highlights", """
+                * [[Child A>>doc:.child-a.WebHome]]
+                ** MyIgnoredDescription
+                * [[Child B>>doc:.child-b.WebHome]]
+                ** MyChildBDescription""",
             "faq", "== MyFaqQuestion ==\n\nMyFaqAnswerText",
             "related", "MyRelatedText");
         createChild(setup, space("guide", "child-a"), "Child A", "howto", "MyChildASummary");
@@ -539,7 +542,7 @@ class DocumentationIT
 
     @Test
     @Order(14)
-    void marksViolationsAsFalsePositives(TestUtils setup) throws Exception
+    void marksViolationsAsFalsePositives(TestUtils setup)
     {
         // A page whose only violation is a warning: an Image macro missing its "alt" parameter.
         List<String> falsePositiveSpace = space("false-positive");
