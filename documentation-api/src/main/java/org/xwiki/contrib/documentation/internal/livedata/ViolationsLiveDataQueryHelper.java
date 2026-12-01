@@ -66,6 +66,9 @@ import static org.xwiki.contrib.documentation.internal.livedata.ViolationsLiveDa
  */
 @Component(roles = ViolationsLiveDataQueryHelper.class)
 @Singleton
+// The dates of the filters are parsed with java.time, but the query parameter compared with a DateProperty value has
+// to be bound as a java.util.Date; the rule is reported for the whole file, hence the class-level scope.
+@SuppressWarnings("java:S2143")
 public class ViolationsLiveDataQueryHelper
 {
     /**
