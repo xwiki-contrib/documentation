@@ -62,6 +62,9 @@ import com.xpn.xwiki.objects.BaseObject;
  */
 @Component(roles = FalsePositives.class)
 @Singleton
+// java.util.Date is imposed by BaseObject#setDateValue, which stores the date a violation was marked; the rule is
+// reported for the whole file, hence the class-level scope.
+@SuppressWarnings("java:S2143")
 public class FalsePositives
 {
     private static final String FALSE_POSITIVE = "falsePositive";

@@ -74,6 +74,9 @@ import static org.xwiki.contrib.documentation.internal.livedata.ViolationsLiveDa
 @Component
 @Singleton
 @Named(ViolationsLiveDataSource.ID)
+// java.util.Date is imposed by BaseObject#getDateValue, which returns the date a violation was marked; the rule is
+// reported for the whole file, hence the class-level scope.
+@SuppressWarnings("java:S2143")
 public class ViolationsLiveDataEntryStore implements LiveDataEntryStore
 {
     /**
