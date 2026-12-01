@@ -19,7 +19,9 @@
  */
 package org.xwiki.contrib.documentation.test.po;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
@@ -90,6 +92,11 @@ public class DocumentationViewPage extends ViewPage
      * The label of the page title column in the table of a landing page.
      */
     private static final String PAGE_TITLE_COLUMN = "Page Title";
+
+    /**
+     * The label of the location column in the tables of documentation pages.
+     */
+    private static final String LOCATION_COLUMN = "Location";
 
     /**
      * @return true if the on-page "at least one error" validation box is displayed
@@ -293,29 +300,31 @@ public class DocumentationViewPage extends ViewPage
     }
 
     /**
-     * @return the titles listed in the "More" table of the descendant pages, each followed by the location of its page
-     *     on a new line when it's not a child of the current page, in the order of its rows, once loaded
+     * @return the location of each page listed in the "More" table of the descendant pages (the path of the page
+     *     names from the current page to the listed page, the listed page included), keyed by page title, in the
+     *     order of its rows, once loaded
      */
-    public List<String> getMoreTitles()
+    public Map<String, String> getMoreLocations()
     {
-        return getMoreColumn("Title");
+        TableLayoutElement table = new LiveDataElement("more").getTableLayout();
+        table.waitUntilReady(false);
+        return getLocations(table, "Title");
     }
 
     /**
-     * Filters the table of a landing page on the given page title.
+     * Filters the table of a landing page on the given location.
      *
-     * @param title the text the listed page titles must contain
-     * @return the titles listed in the table of the landing page once filtered, each followed by the location of its
-     *     page on a new line when it's not right below the landing page scope, in the order of its rows
+     * @param location the text the references of the listed pages must contain (e.g. the name of a space)
+     * @return the location of each page listed in the table of the landing page once filtered (the path of the page
+     *     names from the landing page scope to the listed page, the listed page included), keyed by page title, in the
+     *     order of its rows
      */
-    public List<String> getLandingPageTitles(String title)
+    public Map<String, String> getLandingPageLocations(String location)
     {
         TableLayoutElement table = new LiveDataElement("landingpage").getTableLayout();
         table.waitUntilReady(false);
-        table.filterColumn(PAGE_TITLE_COLUMN, title);
-        return table.getAllCells(PAGE_TITLE_COLUMN).stream()
-            .map(WebElement::getText)
-            .toList();
+        table.filterColumn(LOCATION_COLUMN, location);
+        return getLocations(table, PAGE_TITLE_COLUMN);
     }
 
     private List<String> getMoreColumn(String columnLabel)
@@ -325,5 +334,16 @@ public class DocumentationViewPage extends ViewPage
         return table.getAllCells(columnLabel).stream()
             .map(WebElement::getText)
             .toList();
+    }
+
+    private Map<String, String> getLocations(TableLayoutElement table, String titleColumnLabel)
+    {
+        List<WebElement> titles = table.getAllCells(titleColumnLabel);
+        List<WebElement> locations = table.getAllCells(LOCATION_COLUMN);
+        Map<String, String> result = new LinkedHashMap<>();
+        for (int i = 0; i < titles.size(); i++) {
+            result.put(titles.get(i).getText(), locations.get(i).getText());
+        }
+        return result;
     }
 }

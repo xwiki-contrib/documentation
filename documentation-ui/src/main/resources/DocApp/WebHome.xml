@@ -40,7 +40,7 @@
 
 {{liveData
   id="documentationPages"
-  properties="doc.title,type,target"
+  properties="doc.title,doc.location,type,target"
   source="liveTable"
   sourceParameters="className=DocApp.Code.DocumentationClass&amp;resultPage=DocApp.Code.DocumentationLiveTableResults&amp;translationPrefix=docapp."/}}
 
@@ -48,7 +48,7 @@
 
 {{liveData
   id="documentationReviews"
-  properties="doc.title,lastReviewedDate,lastReviewers"
+  properties="doc.title,doc.location,lastReviewedDate,lastReviewers"
   source="liveTable"
   sourceParameters="className=DocApp.Code.DocumentationReviewClass&amp;resultPage=DocApp.Code.DocumentationLiveTableResults&amp;translationPrefix=docapp."/}}
 

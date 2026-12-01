@@ -21,6 +21,7 @@ package org.xwiki.contrib.documentation.test.docker;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -107,6 +108,9 @@ class DocumentationIT
     private static final List<String> GUIDE_SPACE = space("guide");
 
     private static final DocumentReference GUIDE_REFERENCE = new DocumentReference("xwiki", GUIDE_SPACE, "WebHome");
+
+    private static final DocumentReference GRANDCHILD_REFERENCE =
+        new DocumentReference("xwiki", space("guide", "child-a", "grandchild"), "WebHome");
 
     private static final DocumentReference LANDING_REFERENCE =
         new DocumentReference("xwiki", space("landing"), "WebHome");
@@ -206,16 +210,27 @@ class DocumentationIT
         // fixed).
         assertEquals(List.of("", "MyChildASummary", "MyGrandchildSummary"),
             viewPage.getMoreSummaries().stream().sorted().toList());
-        // Each page title is followed by the location of the page relative to the guide: empty for its children, the
-        // title of its parent for the grandchild.
-        assertEquals(List.of("Child A", "Child B", "Grandchild\nChild A"),
-            viewPage.getMoreTitles().stream().sorted().toList());
+        // The location of each page is the path of the page names from the guide to the page, the page included.
+        assertEquals(Map.of("Child A", "child-a", "Child B", "child-b", "Grandchild", "child-a / grandchild"),
+            viewPage.getMoreLocations());
 
         // The landing page of the product displays the location of the pages relative to the product space
-        // ("documentation.xs"). The ancestors without a page (in this test wiki) are displayed with their page name.
+        // ("documentation.xs"). Filtering on a location (which matches the page references) lists the pages of a part
+        // of the tree, the top page of that part included.
         setup.gotoPage(LANDING_REFERENCE);
-        assertEquals(List.of("Grandchild\nuser \u203a documentation-it \u203a Guide \u203a Child A"),
-            new DocumentationViewPage().getLandingPageTitles("Grandchild"));
+        assertEquals(Map.of("Child A", "user / documentation-it / guide / child-a",
+            "Grandchild", "user / documentation-it / guide / child-a / grandchild"),
+            new DocumentationViewPage().getLandingPageLocations("child-a"));
+
+        // The tables of the home page of the application list every documentation page, so they display the full
+        // location of each page, as on the Page Index (its middle pages replaced by "…" when it's long).
+        DocumentationHomePage homePage = DocumentationHomePage.gotoPage();
+        assertEquals(Map.of("Grandchild", "documentation / xs / \u2026 / guide / child-a / grandchild"),
+            homePage.getDocumentationPageLocations("Grandchild"));
+        setup.addObject(GRANDCHILD_REFERENCE, "DocApp.Code.DocumentationReviewClass");
+        homePage = DocumentationHomePage.gotoPage();
+        assertEquals(Map.of("Grandchild", "documentation / xs / \u2026 / guide / child-a / grandchild"),
+            homePage.getReviewLocations("Grandchild"));
     }
 
     @Test
