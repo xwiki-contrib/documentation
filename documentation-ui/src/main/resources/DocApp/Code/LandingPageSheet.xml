@@ -112,26 +112,25 @@ $doc.display('summary')
   #if ($listChildren == '1')
     #set( $parent = $services.model.serialize($doc.documentReference.parent))
     #set ($sourceParameters = "location=${parent}.")
-    #set ($locationRoot = $doc.documentReference.parent)
+    #set ($titleLocationRoot = $doc.documentReference.parent)
   #else
     #getProduct($product)
     #set ($sourceParameters = "location=${product}.")
     ## The product space (e.g. "documentation.xs"), when the landing page is below one.
-    #set ($locationRoot = $NULL)
+    #set ($titleLocationRoot = $NULL)
     #set ($spaceReferences = $doc.documentReference.spaceReferences)
     #if ($spaceReferences.size() &gt; 1)
-      #set ($locationRoot = $spaceReferences.get(1))
+      #set ($titleLocationRoot = $spaceReferences.get(1))
     #end
   #end
-  ## Display the location of each page relative to the landing page scope, right after its title, so that readers can
-  ## tell apart pages having the same title, and filter the pages of a part of the tree (e.g. an extension). The
-  ## results page then returns the location as HTML.
-  #set ($sourceParameters = "relativeLocation=true&amp;${sourceParameters}")
-  #if ("$!locationRoot" != '')
-    #set ($locationRootParameter = $escapetool.url($services.model.serialize($locationRoot, 'local')))
-    #set ($sourceParameters = "relativeLocationRoot=${locationRootParameter}&amp;${sourceParameters}")
+  ## Display the location of each page under its title, relative to the landing page scope. The results page then
+  ## returns the title as HTML.
+  #set ($sourceParameters = "titleLocation=true&amp;${sourceParameters}")
+  #if ("$!titleLocationRoot" != '')
+    #set ($titleLocationRootParameter = $escapetool.url($services.model.serialize($titleLocationRoot, 'local')))
+    #set ($sourceParameters = "titleLocationRoot=${titleLocationRootParameter}&amp;${sourceParameters}")
   #end
-  #set ($propertyDescriptors = '{"id": "doc.location", "displayer": "html"}')
+  #set ($propertyDescriptors = '{"id": "doc.title", "displayer": "html"},{"id": "doc.location", "visible": false}')
   #if ("$!type" != '')
     #set ($filters = "${filters}&amp;type=$type")
     #set ($propertyDescriptors = "${propertyDescriptors},{""id"": ""type"", ""visible"": false}")
@@ -147,7 +146,7 @@ $doc.display('summary')
   ## to xobjects, and some pages hold their whole content in xobjects (e.g. the rendering macro and UIXP pages).
   {{liveData
     id = "landingpage"
-    properties = "doc.title,doc.location,summary,type,target"
+    properties = "doc.title,summary,doc.location,type,target"
     source = "liveTable"
     sourceParameters = "$services.rendering.escape($sourceParameters, 'xwiki/2.1')"
     filters = "$services.rendering.escape($!filters, 'xwiki/2.1')"

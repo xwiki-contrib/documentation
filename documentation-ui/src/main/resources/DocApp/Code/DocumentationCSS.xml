@@ -161,8 +161,10 @@ span.documentation-badge:hover {
   background-color: var(--brand-info);
 }
 
-/* The location of a page, relative to the scope of the documentation Live Data. */
+/* The location of a page, displayed under its title in the documentation Live Data. */
 .docapp-ld-location {
+  display: block;
+  font-size: .85em;
   color: var(--text-muted);
 }
 

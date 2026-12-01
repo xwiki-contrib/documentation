@@ -40,31 +40,28 @@
 
 {{velocity wiki="false"}}
 #**
- * Replaces the location of each listed page by its location relative to the given root (the scope of the Live Data),
- * so that readers can tell apart pages having the same title, and see where pages are without the common prefix
- * repeated on every row. Like the location of the Page Index, it's the path of the page names from the root to the
- * listed page, the listed page included, each linking to its page when it exists. Since the location column filters
- * and sorts on the page references, the location then displays what the filter matches. The location of the row is
- * HTML, to be displayed with the "html" Live Data displayer.
+ * Displays the location of each listed page under its title, so that readers can tell apart pages having the same
+ * title. The location is relative to the given root (the scope of the Live Data): it holds the titles of the pages
+ * between the root and the listed page, each linking to its page. It's empty for the pages right below the root.
+ * The title of the row is thus replaced by HTML (the link to the page followed by its location), to be displayed with
+ * the "html" Live Data displayer. Sorting and filtering are still done on the page title.
  *
  * @param $rows the rows of the live table results, as built by #gridresultwithfilter_buildJSON
  * @param $rootReference the reference of the space from which locations start; when null, or when it's not an
  *        ancestor of a listed page (the "location" filter of the Live Data matches substrings of page references),
  *        the full location of that page is displayed
  *#
-#macro (docapp_setRelativeLocations $rows $rootReference)
+#macro (docapp_addTitleLocations $rows $rootReference)
   #set ($docapp_defaultDocumentName = $services.model.getEntityReference('DOCUMENT', 'default').name)
-  #set ($docapp_separatorHTML = "&lt;span class='docapp-ld-location-separator'&gt; / &lt;/span&gt;")
   ## The listed pages often share their ancestors (e.g. the siblings of a page), so compute each ancestor once.
   #set ($docapp_ancestorHTMLs = {})
   #foreach ($docapp_row in $rows)
     #if ($docapp_row.doc_viewable)
       #set ($docapp_rowReference = $services.model.resolveDocument($docapp_row.doc_fullName))
       #set ($docapp_spaceReferences = $docapp_rowReference.spaceReferences)
-      ## The last space is the listed page itself when it's a nested page: it's displayed as the end of the location.
+      ## The page of the last space is the listed page itself when it's a nested page, so it's not part of its location.
       #set ($docapp_endIndex = $docapp_spaceReferences.size())
-      #set ($docapp_isNested = $docapp_rowReference.name == $docapp_defaultDocumentName)
-      #if ($docapp_isNested)
+      #if ($docapp_rowReference.name == $docapp_defaultDocumentName)
         #set ($docapp_endIndex = $docapp_endIndex - 1)
       #end
       ## indexOf returns -1 when there's no root or when it's not an ancestor, which displays the full location.
@@ -76,26 +73,31 @@
           #if ("$!docapp_ancestorHTML" == '')
             #set ($docapp_ancestorReference = $services.model.createDocumentReference($docapp_defaultDocumentName,
               $docapp_spaceReference))
-            #set ($docapp_ancestorHTML = $escapetool.xml($docapp_spaceReference.name))
-            ## Don't link to a missing page. The name of an ancestor is part of the reference of the listed page, which
-            ## the current user can view, so it's displayed even when the current user can't view the ancestor.
-            #if ($xwiki.exists($docapp_ancestorReference))
+            #set ($docapp_ancestorDocument = $NULL)
+            #if ($services.security.authorization.hasAccess('view', $docapp_ancestorReference))
+              #set ($docapp_ancestorDocument = $xwiki.getDocument($docapp_ancestorReference))
+            #end
+            #if ("$!docapp_ancestorDocument" != '' &amp;&amp; !$docapp_ancestorDocument.isNew())
+              #set ($docapp_ancestorTitle = $docapp_ancestorDocument.translatedDocument.plainTitle)
               #set ($docapp_ancestorURL = $xwiki.getURL($docapp_ancestorReference))
-              #set ($docapp_ancestorHTML = "&lt;a href='$escapetool.xml($docapp_ancestorURL)'&gt;${docapp_ancestorHTML}&lt;/a&gt;")
+              #set ($docapp_ancestorHTML = "&lt;a href='$escapetool.xml($docapp_ancestorURL)'&gt;$escapetool.xml($docapp_ancestorTitle)&lt;/a&gt;")
+            #else
+              ## Don't display the title of a page that the current user can't view, nor link to a missing page.
+              #set ($docapp_ancestorHTML = $escapetool.xml($docapp_spaceReference.name))
             #end
             #set ($discard = $docapp_ancestorHTMLs.put($docapp_spaceReference, $docapp_ancestorHTML))
           #end
-          #set ($docapp_locationHTML = "${docapp_locationHTML}${docapp_ancestorHTML}${docapp_separatorHTML}")
+          #if ($foreach.index &gt; 0)
+            #set ($docapp_locationHTML = "${docapp_locationHTML}&lt;span class='docapp-ld-location-separator'&gt; &amp;#8250; &lt;/span&gt;")
+          #end
+          #set ($docapp_locationHTML = "${docapp_locationHTML}${docapp_ancestorHTML}")
         #end
       #end
-      ## The listed page itself: the name of its space when it's a nested page, its name otherwise.
-      #if ($docapp_isNested)
-        #set ($docapp_pageName = $docapp_rowReference.lastSpaceReference.name)
-      #else
-        #set ($docapp_pageName = $docapp_rowReference.name)
+      #set ($docapp_titleHTML = "&lt;a href='$escapetool.xml($docapp_row.doc_url)'&gt;$escapetool.xml($docapp_row.doc_title)&lt;/a&gt;")
+      #if ($docapp_locationHTML != '')
+        #set ($docapp_titleHTML = "${docapp_titleHTML}&lt;span class='docapp-ld-location'&gt;${docapp_locationHTML}&lt;/span&gt;")
       #end
-      #set ($docapp_locationHTML = "${docapp_locationHTML}&lt;a href='$escapetool.xml($docapp_row.doc_url)'&gt;$escapetool.xml($docapp_pageName)&lt;/a&gt;")
-      #set ($discard = $docapp_row.put('doc_location', "&lt;span class='docapp-ld-location'&gt;${docapp_locationHTML}&lt;/span&gt;"))
+      #set ($discard = $docapp_row.put('doc_title', $docapp_titleHTML))
     #end
   #end
 #end
@@ -112,19 +114,46 @@
 ## same HQL binding name every time it's called! See https://jira.xwiki.org/browse/XWIKI-17463).
 ## Also note that we don't call addLocationFilter since we use a Map for $params.
 #filterLocation($extra, $params, $!request.location, 'locationFilterValue1')
+## When the pages display their location under their title (see below), the page title filter matches the location
+## too, so that readers can find all the pages of a part of the tree (e.g. of an extension) from that single column,
+## including the pages whose title doesn't name it. The location is matched on the page references (the names of the
+## pages), relative to the root space: otherwise a word of the root reference (e.g. "admin") would match every page.
+## The standard filter of the title column is thus replaced by this one.
+#set ($docapp_collist = [])
+#set ($docapp_titleFilter = "$!request.getParameter('doc.title')")
+#set ($docapp_matchTitleLocation = "$!request.titleLocation" == 'true' &amp;&amp; $docapp_titleFilter != '')
+#foreach ($docapp_column in $request.collist.split(','))
+  #if (!$docapp_matchTitleLocation || $docapp_column != 'doc.title')
+    #set ($discard = $docapp_collist.add($docapp_column))
+  #end
+#end
+#if ($docapp_matchTitleLocation)
+  ## Match the characters having a special meaning in a "like" pattern literally.
+  #set ($docapp_titleFilterPattern = $docapp_titleFilter.replace('!', '!!').replace('%', '!%').replace('_', '!_'))
+  #set ($docapp_titleFilterPattern = "%$docapp_titleFilterPattern.replace('[', '![')%")
+  #set ($docapp_locationFilterPattern = $docapp_titleFilterPattern)
+  #if ("$!request.titleLocationRoot" != '')
+    #set ($docapp_root = $request.titleLocationRoot.replace('!', '!!').replace('%', '!%').replace('_', '!_'))
+    #set ($docapp_locationFilterPattern = "$docapp_root.replace('[', '![').${docapp_titleFilterPattern}")
+  #end
+  #set ($extra = "$extra AND (upper(doc.title) like upper(:docapp_title_filter) escape '!'")
+  #set ($extra = "$extra OR upper(doc.fullName) like upper(:docapp_title_location_filter) escape '!')")
+  #set ($discard = $params.put('docapp_title_filter', $docapp_titleFilterPattern))
+  #set ($discard = $params.put('docapp_title_location_filter', $docapp_locationFilterPattern))
+#end
 ## Same as #gridresultwithfilter, but adjusting the rows before serializing them.
 #if ($xcontext.action == 'get' &amp;&amp; "$!request.outputSyntax" == 'plain')
   #set ($map = {})
-  #gridresultwithfilter_buildJSON("$!request.classname" $request.collist.split(',') '' "${extra}" $params $map)
-  ## The pages display their location relative to the scope of the Live Data when it asks for it (it must then use the
-  ## "html" displayer for the location). The scope is given as a root space (the "location" filter can't be used for it
-  ## since it's a substring of the page references, not a space).
-  #if ("$!request.relativeLocation" == 'true')
+  #gridresultwithfilter_buildJSON("$!request.classname" $docapp_collist '' "${extra}" $params $map)
+  ## The pages display their location under their title when the Live Data asks for it (it must then use the "html"
+  ## displayer for the title). The location is relative to the given root space, which is the scope of the Live Data
+  ## (the "location" filter can't be used for it since it's a substring of the page references, not a space).
+  #if ("$!request.titleLocation" == 'true')
     #set ($docapp_rootReference = $NULL)
-    #if ("$!request.relativeLocationRoot" != '')
-      #set ($docapp_rootReference = $services.model.resolveSpace($request.relativeLocationRoot))
+    #if ("$!request.titleLocationRoot" != '')
+      #set ($docapp_rootReference = $services.model.resolveSpace($request.titleLocationRoot))
     #end
-    #docapp_setRelativeLocations($map.rows $docapp_rootReference)
+    #docapp_addTitleLocations($map.rows $docapp_rootReference)
   #end
   #jsonResponse($map)
 #end

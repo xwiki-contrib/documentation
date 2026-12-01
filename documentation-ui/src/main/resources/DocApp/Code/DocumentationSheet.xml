@@ -212,20 +212,20 @@
   ## to xobjects, and some pages hold their whole content in xobjects (e.g. the rendering macro and UIXP pages).
   #set ($properties = {
     'id' : 'more',
-    'properties' : 'doc.title,doc.location,summary,type',
+    'properties' : 'doc.title,summary,type',
     'source' : 'liveTable',
     'sourceParameters' : "$escapetool.url($sourceParameters)",
     'sort' : 'doc.date:desc'
   })
   #set ($count = $services.liveData.query($properties).count)
-  ## Display the location of each page relative to the current page (computed only for the displayed rows, not for the
-  ## count above). The results page then returns the location as HTML.
-  #set ($discard = $sourceParameters.put('relativeLocation', 'true'))
-  #set ($discard = $sourceParameters.put('relativeLocationRoot', $location))
+  ## Display the location of each page under its title, relative to the current page (computed only for the displayed
+  ## rows, not for the count above). The results page then returns the title as HTML.
+  #set ($discard = $sourceParameters.put('titleLocation', 'true'))
+  #set ($discard = $sourceParameters.put('titleLocationRoot', $location))
   #set ($discard = $properties.put('sourceParameters', $escapetool.url($sourceParameters)))
   #set ($advancedProperties = {
     'meta' : {
-      'propertyDescriptors' : [{'id' : 'doc.location', 'displayer' : 'html'}]
+      'propertyDescriptors' : [{'id' : 'doc.title', 'displayer' : 'html'}]
     }
   })
   #if ($count &gt; 0)
