@@ -150,8 +150,8 @@ public class ViolationsLiveDataQueryHelper
         List<Object[]> violations = new ArrayList<>();
         for (Object[] result : results) {
             String pageName = (String) result[0];
-            if (viewablePages.computeIfAbsent(pageName,
-                key -> this.authorization.hasAccess(Right.VIEW, this.resolver.resolve(key))))
+            if (Boolean.TRUE.equals(viewablePages.computeIfAbsent(pageName,
+                key -> this.authorization.hasAccess(Right.VIEW, this.resolver.resolve(key)))))
             {
                 violations.add(result);
             }

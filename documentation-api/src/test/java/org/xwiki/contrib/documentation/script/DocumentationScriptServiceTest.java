@@ -294,7 +294,8 @@ class DocumentationScriptServiceTest
     void getCheckAllPagesStatusWhenNotAdmin()
     {
         mockJob(JobStatus.State.RUNNING);
-        when(this.jobStatusStore.getJobStatus(JOB_ID)).thenReturn(mock(JobStatus.class));
+        JobStatus storedStatus = mock(JobStatus.class);
+        when(this.jobStatusStore.getJobStatus(JOB_ID)).thenReturn(storedStatus);
 
         assertNull(this.scriptService.getCheckAllPagesStatus());
     }
