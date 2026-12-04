@@ -161,6 +161,12 @@ span.documentation-badge:hover {
   background-color: var(--brand-info);
 }
 
+/* The summary of a page, set apart from the content by a band in the theme's primary colour. */
+.docapp-summary {
+  border-inline-start: 3px solid var(--brand-primary);
+  padding-inline-start: .9em;
+}
+
 /* The location of a page, displayed under its title in the documentation Live Data. */
 .docapp-ld-location {
   display: block;
