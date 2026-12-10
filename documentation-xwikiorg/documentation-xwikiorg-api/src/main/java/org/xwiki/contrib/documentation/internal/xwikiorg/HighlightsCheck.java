@@ -31,22 +31,16 @@ import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.xwiki.component.annotation.Component;
 import org.xwiki.contrib.documentation.DocumentationViolation;
 import org.xwiki.contrib.documentation.DocumentationViolationSeverity;
+import org.xwiki.contrib.documentation.internal.DocumentationHighlights;
+import org.xwiki.contrib.documentation.internal.DocumentationHighlights.Highlight;
 import org.xwiki.contrib.documentation.internal.DocumentationSummaries;
-import org.xwiki.model.EntityType;
 import org.xwiki.model.reference.DocumentReference;
-import org.xwiki.model.reference.EntityReference;
-import org.xwiki.model.reference.EntityReferenceResolver;
 import org.xwiki.model.reference.EntityReferenceSerializer;
 import org.xwiki.query.Query;
 import org.xwiki.query.QueryException;
 import org.xwiki.query.QueryManager;
 import org.xwiki.rendering.block.Block;
-import org.xwiki.rendering.block.LinkBlock;
-import org.xwiki.rendering.block.ListBLock;
-import org.xwiki.rendering.block.ListItemBlock;
 import org.xwiki.rendering.block.XDOM;
-import org.xwiki.rendering.block.match.ClassBlockMatcher;
-import org.xwiki.rendering.listener.reference.ResourceReference;
 import org.xwiki.rendering.renderer.BlockRenderer;
 import org.xwiki.rendering.renderer.printer.DefaultWikiPrinter;
 import org.xwiki.rendering.renderer.printer.WikiPrinter;
@@ -58,8 +52,8 @@ import com.xpn.xwiki.objects.BaseObject;
  * Verify the Highlights field of documentation pages: it should be filled once the page has more than 15 descendant
  * documentation pages (the pages located under it at any depth, which its "More" section lists), it must not have
  * more than 6 highlights, and each highlight must be a first-level list item holding a link to the highlighted page.
- * As when the highlight is displayed, the highlighted page is the one targeted by its first link that targets a page:
- * a URL or a section of the current page isn't a page to highlight. A highlight is described by the summary of the
+ * The highlighted page is read by {@link DocumentationHighlights}, as when the highlight is displayed: a URL or a
+ * section of the current page isn't a page to highlight. A highlight is described by the summary of the
  * highlighted page, so it should have no nested list item when that page has a summary (the nested item wouldn't be
  * displayed), and one nested list item holding its one-line description otherwise, until the highlighted page gets a
  * summary. The summaries are read whatever the rights of the
@@ -113,7 +107,7 @@ public class HighlightsCheck extends AbstractXDOMDocumentationCheck
     private DocumentationSummaries summaries;
 
     @Inject
-    private EntityReferenceResolver<ResourceReference> resourceReferenceResolver;
+    private DocumentationHighlights documentationHighlights;
 
     @Inject
     @Named("local")
@@ -132,14 +126,15 @@ public class HighlightsCheck extends AbstractXDOMDocumentationCheck
         XDOM highlightsXDOM =
             parseXPropertyXDOM(document, document.getXDOM(), HIGHLIGHTS_PROPERTY, CHECK_NAME, CHECK_NAME);
         if (highlightsXDOM != null) {
-            List<ListItemBlock> highlights = getFirstLevelItems(highlightsXDOM);
+            List<Highlight> highlights =
+                this.documentationHighlights.getHighlights(highlightsXDOM, document.getDocumentReference());
             if (highlights.size() > MAX_HIGHLIGHTS) {
                 violations.add(new DocumentationViolation(String.format(
                     "There are %s highlights in this page, while a maximum of %s is allowed.", highlights.size(),
                     MAX_HIGHLIGHTS), "", DocumentationViolationSeverity.ERROR));
             }
-            for (ListItemBlock highlight : highlights) {
-                checkHighlight(highlight, document.getDocumentReference(), violations);
+            for (Highlight highlight : highlights) {
+                checkHighlight(highlight, violations);
             }
         }
 
@@ -176,50 +171,21 @@ public class HighlightsCheck extends AbstractXDOMDocumentationCheck
         }
     }
 
-    private List<ListItemBlock> getFirstLevelItems(XDOM xdom)
+    private void checkHighlight(Highlight highlight, List<DocumentationViolation> violations)
     {
-        List<ListItemBlock> items = new ArrayList<>();
-        List<ListBLock> lists = xdom.getBlocks(new ClassBlockMatcher(ListBLock.class), Block.Axes.DESCENDANT);
-        for (ListBLock list : lists) {
-            // Only consider lists that are not nested inside another list item.
-            if (list.getFirstBlock(new ClassBlockMatcher(ListItemBlock.class), Block.Axes.ANCESTOR) == null) {
-                for (Block child : list.getChildren()) {
-                    if (child instanceof ListItemBlock listItemBlock) {
-                        items.add(listItemBlock);
-                    }
-                }
-            }
-        }
-        return items;
-    }
-
-    private void checkHighlight(ListItemBlock highlight, DocumentReference documentReference,
-        List<DocumentationViolation> violations)
-    {
-        List<Block> ownContent = new ArrayList<>();
-        int nestedItemCount = 0;
-        for (Block child : highlight.getChildren()) {
-            if (child instanceof ListBLock) {
-                nestedItemCount += child.getBlocks(new ClassBlockMatcher(ListItemBlock.class), Block.Axes.CHILD)
-                    .size();
-            } else {
-                ownContent.add(child);
-            }
-        }
-
-        String context = String.format(CONTEXT_FORMAT, getText(ownContent));
-        LinkBlock link = getPageLink(ownContent);
-        if (link == null) {
+        String context = String.format(CONTEXT_FORMAT, getText(highlight.ownContent()));
+        if (highlight.pageLink() == null) {
             violations.add(new DocumentationViolation(
                 "A highlight must hold a link to the highlighted page.", context,
                 DocumentationViolationSeverity.WARNING));
         }
-        if (nestedItemCount > 1) {
+        int descriptionCount = highlight.descriptionCount();
+        if (descriptionCount > 1) {
             violations.add(new DocumentationViolation(
                 "A highlight must have at most one nested list item, holding a one-line description of the "
                     + "highlighted page.", context, DocumentationViolationSeverity.WARNING));
-        } else if (link != null) {
-            checkDescription(nestedItemCount == 1, hasSummary(link, documentReference), context, violations);
+        } else if (highlight.pageLink() != null) {
+            checkDescription(descriptionCount == 1, hasSummary(highlight.highlightedPage()), context, violations);
         }
     }
 
@@ -238,32 +204,9 @@ public class HighlightsCheck extends AbstractXDOMDocumentationCheck
         }
     }
 
-    /**
-     * @return the link to the highlighted page, found the same way as when the highlight is displayed: the first link
-     *     of a block of the highlight that targets a page, an empty reference (such as a link to an anchor of the
-     *     current page) not targeting one; {@code null} when there's none, for example when the highlight only links
-     *     to a URL
-     */
-    private LinkBlock getPageLink(List<Block> blocks)
+    private boolean hasSummary(DocumentReference highlightedPage)
     {
-        ClassBlockMatcher linkMatcher = new ClassBlockMatcher(LinkBlock.class);
-        for (Block block : blocks) {
-            LinkBlock link = (LinkBlock) block.getFirstBlock(linkMatcher, Block.Axes.DESCENDANT_OR_SELF);
-            if (link != null && RelatedChildPageCheck.PAGE_RESOURCE_TYPES.contains(link.getReference().getType())
-                && !link.getReference().getReference().isEmpty())
-            {
-                return link;
-            }
-        }
-        return null;
-    }
-
-    private boolean hasSummary(LinkBlock link, DocumentReference documentReference)
-    {
-        EntityReference linkedReference =
-            this.resourceReferenceResolver.resolve(link.getReference(), EntityType.DOCUMENT, documentReference);
-        return linkedReference != null
-            && !this.summaries.getSummaryWithoutRightCheck(new DocumentReference(linkedReference)).isEmpty();
+        return highlightedPage != null && !this.summaries.getSummaryWithoutRightCheck(highlightedPage).isEmpty();
     }
 
     private String getText(List<Block> blocks)
