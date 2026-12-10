@@ -24,10 +24,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.xwiki.contrib.documentation.DocumentationCheck;
 import org.xwiki.contrib.documentation.DocumentationViolation;
 import org.xwiki.contrib.documentation.DocumentationViolationSeverity;
@@ -217,24 +221,32 @@ class HighlightsCheckTest
         assertEquals(DocumentationViolationSeverity.ERROR, violations.get(0).getViolationSeverity());
     }
 
-    @Test
-    void checkWhenHighlightHasNoLink() throws Exception
+    static Stream<Arguments> highlightsWithOneWarning()
     {
-        List<DocumentationViolation> violations =
-            getChecker().check(createDocument("* Just **some** text\n** Description"));
-
-        assertEquals(1, violations.size());
-        assertWarning(violations.get(0), LINK_MESSAGE, "Just some text");
+        return Stream.of(
+            Arguments.of("no link", "* Just **some** text\n** Description", LINK_MESSAGE, "Just some text"),
+            Arguments.of("neither description nor summary", "* [[Install>>doc:Space.Install]]", NO_SUMMARY_MESSAGE,
+                "Install"),
+            // A section of the current page isn't a page to highlight.
+            Arguments.of("anchor of the current page", "* [[Usage>>||anchor=\"HUsage\"]]\n** Description",
+                LINK_MESSAGE, "Usage"),
+            // A page outside the wiki isn't a page to highlight.
+            Arguments.of("URL", "* [[XWiki>>https://www.xwiki.org]]\n** Description", LINK_MESSAGE, "XWiki"),
+            // The highlighted page is the one targeted by the first link that targets a page, as when it's displayed.
+            Arguments.of("anchor before a page without summary",
+                "* [[Usage>>||anchor=\"HUsage\"]] **[[Install>>doc:Space.Install]]**", NO_SUMMARY_MESSAGE,
+                "Usage Install"));
     }
 
-    @Test
-    void checkWhenHighlightHasNeitherDescriptionNorSummary() throws Exception
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("highlightsWithOneWarning")
+    void checkWhenHighlightHasOneWarning(String description, String highlights, String message, String highlight)
+        throws Exception
     {
-        List<DocumentationViolation> violations =
-            getChecker().check(createDocument("* [[Install>>doc:Space.Install]]"));
+        List<DocumentationViolation> violations = getChecker().check(createDocument(highlights));
 
         assertEquals(1, violations.size());
-        assertWarning(violations.get(0), NO_SUMMARY_MESSAGE, "Install");
+        assertWarning(violations.get(0), message, highlight);
     }
 
     @Test
@@ -258,18 +270,17 @@ class HighlightsCheckTest
     }
 
     @Test
-    void checkWhenHighlightLinksToAnAnchorOfTheCurrentPage() throws Exception
+    void checkWhenHighlightLinksToURLBeforeHighlightedPage() throws Exception
     {
-        assertEquals(0, getChecker().check(createDocument("* [[Usage>>||anchor=\"HUsage\"]]")).size());
-    }
+        // The highlighted page is the one targeted by the first link that targets a page, as when it's displayed.
+        when(this.summaries.getSummaryWithoutRightCheck(INSTALL_REFERENCE))
+            .thenReturn("Install XWiki on Tomcat with a database.");
 
-    @Test
-    void checkWhenHighlightLinksToURL() throws Exception
-    {
-        // A page outside the wiki has no summary: its highlight is described where it's highlighted, or not at all.
-        assertEquals(0, getChecker().check(createDocument("* [[XWiki>>https://www.xwiki.org]]")).size());
-        assertEquals(0,
-            getChecker().check(createDocument("* [[XWiki>>https://www.xwiki.org]]\n** Description")).size());
+        List<DocumentationViolation> violations = getChecker().check(createDocument(
+            "* [[GitHub>>https://github.com/xwiki]] [[Install>>doc:Space.Install]]\n** Description"));
+
+        assertEquals(1, violations.size());
+        assertWarning(violations.get(0), USELESS_DESCRIPTION_MESSAGE, "GitHub Install");
     }
 
     @Test

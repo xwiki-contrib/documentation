@@ -58,9 +58,11 @@ import com.xpn.xwiki.objects.BaseObject;
  * Verify the Highlights field of documentation pages: it should be filled once the page has more than 15 descendant
  * documentation pages (the pages located under it at any depth, which its "More" section lists), it must not have
  * more than 6 highlights, and each highlight must be a first-level list item holding a link to the highlighted page.
- * A highlight is described by the summary of the highlighted page, so it should have no nested list item when that
- * page has a summary (the nested item wouldn't be displayed), and one nested list item holding its one-line
- * description otherwise, until the highlighted page gets a summary. The summaries are read whatever the rights of the
+ * As when the highlight is displayed, the highlighted page is the one targeted by its first link that targets a page:
+ * a URL or a section of the current page isn't a page to highlight. A highlight is described by the summary of the
+ * highlighted page, so it should have no nested list item when that page has a summary (the nested item wouldn't be
+ * displayed), and one nested list item holding its one-line description otherwise, until the highlighted page gets a
+ * summary. The summaries are read whatever the rights of the
  * user saving the page, and these violations are only updated when the page is checked again (for example when it's
  * saved), not when a highlighted page gets or loses its summary, or when a page is added or removed under it.
  *
@@ -206,7 +208,7 @@ public class HighlightsCheck extends AbstractXDOMDocumentationCheck
         }
 
         String context = String.format(CONTEXT_FORMAT, getText(ownContent));
-        LinkBlock link = getLink(ownContent);
+        LinkBlock link = getPageLink(ownContent);
         if (link == null) {
             violations.add(new DocumentationViolation(
                 "A highlight must hold a link to the highlighted page.", context,
@@ -216,9 +218,7 @@ public class HighlightsCheck extends AbstractXDOMDocumentationCheck
             violations.add(new DocumentationViolation(
                 "A highlight must have at most one nested list item, holding a one-line description of the "
                     + "highlighted page.", context, DocumentationViolationSeverity.WARNING));
-        } else if (link != null && RelatedChildPageCheck.PAGE_RESOURCE_TYPES.contains(link.getReference().getType())
-            && !link.getReference().getReference().isEmpty())
-        {
+        } else if (link != null) {
             checkDescription(nestedItemCount == 1, hasSummary(link, documentReference), context, violations);
         }
     }
@@ -238,13 +238,21 @@ public class HighlightsCheck extends AbstractXDOMDocumentationCheck
         }
     }
 
-    private LinkBlock getLink(List<Block> blocks)
+    /**
+     * @return the link to the highlighted page, found the same way as when the highlight is displayed: the first link
+     *     of a block of the highlight that targets a page, an empty reference (such as a link to an anchor of the
+     *     current page) not targeting one; {@code null} when there's none, for example when the highlight only links
+     *     to a URL
+     */
+    private LinkBlock getPageLink(List<Block> blocks)
     {
         ClassBlockMatcher linkMatcher = new ClassBlockMatcher(LinkBlock.class);
         for (Block block : blocks) {
-            Block link = block.getFirstBlock(linkMatcher, Block.Axes.DESCENDANT_OR_SELF);
-            if (link != null) {
-                return (LinkBlock) link;
+            LinkBlock link = (LinkBlock) block.getFirstBlock(linkMatcher, Block.Axes.DESCENDANT_OR_SELF);
+            if (link != null && RelatedChildPageCheck.PAGE_RESOURCE_TYPES.contains(link.getReference().getType())
+                && !link.getReference().getReference().isEmpty())
+            {
+                return link;
             }
         }
         return null;
