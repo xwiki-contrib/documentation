@@ -118,7 +118,11 @@ class DocumentationHighlightsTest
     @ValueSource(strings = {
         "* [[GitHub>>https://github.com/xwiki]] [[Prism>>doc:.prism.WebHome]]",
         "* [[Usage>>||anchor=\"HUsage\"]] **[[Prism>>doc:.prism.WebHome]]**",
-        "* [[Prism>>doc:.prism.WebHome]] [[Log>>doc:.log.WebHome]]"
+        "* [[Prism>>doc:.prism.WebHome]] [[Log>>doc:.log.WebHome]]",
+        // The page link follows another link in the same formatted text.
+        "* **[[GitHub>>https://github.com/xwiki]] [[Prism>>doc:.prism.WebHome]]**",
+        "* //[[Usage>>||anchor=\"HUsage\"]] and [[Prism>>doc:.prism.WebHome]]//",
+        "* **[[GitHub>>https://github.com/xwiki]] [[Prism>>doc:.prism.WebHome]]** [[Log>>doc:.log.WebHome]]"
     })
     void getHighlightsTargetsTheFirstLinkToAPage(String highlights) throws Exception
     {
