@@ -34,6 +34,7 @@ import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.xwiki.component.annotation.Component;
 import org.xwiki.contrib.documentation.DocumentationViolation;
 import org.xwiki.contrib.documentation.DocumentationViolationSeverity;
+import org.xwiki.contrib.documentation.internal.DocumentationHighlights;
 import org.xwiki.model.EntityType;
 import org.xwiki.model.reference.DocumentReference;
 import org.xwiki.model.reference.EntityReference;
@@ -155,7 +156,7 @@ public class TopLevelRelatedLinksCheck extends AbstractXDOMDocumentationCheck
         List<LinkBlock> linkBlocks = xdom.getBlocks(new ClassBlockMatcher(LinkBlock.class), Block.Axes.DESCENDANT);
         for (LinkBlock linkBlock : linkBlocks) {
             ResourceReference reference = linkBlock.getReference();
-            if (RelatedChildPageCheck.PAGE_RESOURCE_TYPES.contains(reference.getType())) {
+            if (DocumentationHighlights.PAGE_RESOURCE_TYPES.contains(reference.getType())) {
                 EntityReference linkedReference =
                     this.resourceReferenceResolver.resolve(reference, EntityType.DOCUMENT, documentReference);
                 if (linkedReference != null) {
