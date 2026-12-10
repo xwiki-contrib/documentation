@@ -45,9 +45,8 @@ import org.xwiki.rendering.listener.reference.ResourceType;
  * checking them agree on what a highlight and its highlighted page are.
  * <ul>
  * <li>A highlight is a first-level list item. The nested list items are its descriptions, not highlights.</li>
- * <li>The highlighted page is the one targeted by the first link to a page found in the highlight's own content. Only
- * the first link of each block of the own content is considered: a page link that follows another link in the same
- * block (for example both in one bold text) isn't found.</li>
+ * <li>The highlighted page is the one targeted by the first link of the highlight's own content that targets a page,
+ * wherever that link is (for example after another link in the same bold text).</li>
  * <li>An external URL or a link to a section of the current page doesn't target a page to highlight.</li>
  * </ul>
  *
@@ -147,12 +146,13 @@ public class DocumentationHighlights
     {
         ClassBlockMatcher linkMatcher = new ClassBlockMatcher(LinkBlock.class);
         for (Block block : ownContent) {
-            LinkBlock link = block.getFirstBlock(linkMatcher, Block.Axes.DESCENDANT_OR_SELF);
-            // A link with an empty reference (for example to an anchor of the current page) doesn't target a page.
-            if (link != null && PAGE_RESOURCE_TYPES.contains(link.getReference().getType())
-                && !link.getReference().getReference().isEmpty())
-            {
-                return link;
+            for (LinkBlock link : block.<LinkBlock>getBlocks(linkMatcher, Block.Axes.DESCENDANT_OR_SELF)) {
+                // A link with an empty reference (for example to an anchor of the current page) doesn't target a page.
+                if (PAGE_RESOURCE_TYPES.contains(link.getReference().getType())
+                    && !link.getReference().getReference().isEmpty())
+                {
+                    return link;
+                }
             }
         }
         return null;

@@ -15,8 +15,7 @@ A first-level list item of the Highlights field of a documentation page or a lan
 
 The page that a **highlight** links to.
 
-- It's the target of the first link to a page in the highlight.
-- Only the first link of each block of the highlight is considered: a page link after a URL in the same bold text isn't found.
+- It's the target of the first link to a page in the highlight's own text (not in its descriptions), wherever that link is.
 - An external URL isn't a highlighted page.
 - A link to a section of the current page isn't one either.
 - A highlight without a link to a page has no highlighted page, and the documentation check reports it.
