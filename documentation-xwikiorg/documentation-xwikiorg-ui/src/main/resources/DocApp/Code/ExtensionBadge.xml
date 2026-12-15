@@ -163,9 +163,12 @@
       <async_enabled>0</async_enabled>
     </property>
     <property>
-      <content>{{velocity}}
+      <content>{{include reference = 'DocApp.Code.XWikiOrgMacros' /}}
+
+{{velocity}}
 #set ($extensionObject = $doc.getObject('DocApp.Code.DocumentationExtensionClass'))
 #if ($extensionObject)
+  #set ($syntax = $services.rendering.resolveSyntax('xwiki/2.1'))
   #set ($ids = $extensionObject.getValue('id'))
   #foreach ($id in $ids)
     #if ($id.startsWith('npm:'))
@@ -173,18 +176,25 @@
       ## Escape the sequences that would end the link reference early.
       #set ($npmReference = "https://www.npmjs.com/package/$normalizedId")
       #set ($npmReference = $npmReference.replace('~', '~~').replace('&gt;&gt;', '~&gt;~&gt;').replace('||', '~|~|').replace(']]', '~]~]'))
-      (% class='documentation-badge' %)[[NPM&gt;&gt;url:$npmReference]](%%)
+      ## Name the documented package rather than the registry it comes from, so that a page documenting several of
+      ## them shows which is which.
+      #getNPMPackageName($id $badgeLabel)
+      #set ($badgeLabel = $services.rendering.escape($badgeLabel, $syntax))
+      ## A link label is unescaped once more when it's parsed, so it's escaped twice.
+      (% class='documentation-badge' %)[[$services.rendering.escape($badgeLabel, $syntax)&gt;&gt;url:$npmReference]](%%)
 
     #else
-      #if ($id.startsWith('xwiki:'))
-        #set ($extensionId = $stringtool.substringAfter($id, 'xwiki:'))
-      #else
-        ## Consider it's an xwiki extension id
-        #set ($extensionId = $id)
+      #getExtensionId($id $extensionId)
+      ## Name the documented extension, falling back on its artifact id when its page on extensions.xwiki.org isn't
+      ## found: the group id would make the badge long without telling the reader much.
+      #getExtensionName($extensionId $badgeLabel)
+      #if ($badgeLabel == '')
+        #getShortExtensionId($extensionId $badgeLabel)
       #end
+      #set ($badgeLabel = $services.rendering.escape($badgeLabel, $syntax))
       ## URL-encode the id since it's a query string parameter value (this also encodes the characters that would
       ## end the link parameter early).
-      (% class='documentation-badge' %)[[Extension&gt;&gt;extensions:Main.WebHome||queryString="id=$escapetool.url($extensionId)"]](%%)
+      (% class='documentation-badge' %)[[$services.rendering.escape($badgeLabel, $syntax)&gt;&gt;extensions:Main.WebHome||queryString="id=$escapetool.url($extensionId)"]](%%)
 
     #end
   #end
