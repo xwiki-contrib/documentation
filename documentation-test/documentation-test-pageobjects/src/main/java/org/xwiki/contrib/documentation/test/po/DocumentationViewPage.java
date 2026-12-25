@@ -27,6 +27,7 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.Select;
 import org.xwiki.livedata.test.po.LiveDataElement;
 import org.xwiki.livedata.test.po.TableLayoutElement;
+import org.xwiki.model.reference.EntityReference;
 import org.xwiki.test.ui.po.ViewPage;
 
 /**
@@ -85,6 +86,22 @@ public class DocumentationViewPage extends ViewPage
     private static final By HIGHLIGHT = By.cssSelector("#xwikicontent .cardlist > ul > li");
 
     private static final By TABLE_OF_CONTENTS_ENTRY = By.cssSelector("#xwikicontent .floatinginfobox .wikitoc a");
+
+    /**
+     * Goes to a documentation page whose violations are being updated in the background, and waits until it displays
+     * the box telling that it has warnings.
+     *
+     * @param reference the reference of the documentation page
+     * @return the page object for the documentation page, displaying the box
+     */
+    public static DocumentationViewPage gotoPageWithWarningValidationBox(EntityReference reference)
+    {
+        getUtil().getDriver().waitUntilCondition(driver -> {
+            getUtil().gotoPage(reference);
+            return new DocumentationViewPage().hasWarningValidationBox();
+        });
+        return new DocumentationViewPage();
+    }
 
     /**
      * The label of the page title column in the table of a landing page.
