@@ -103,6 +103,12 @@ class DocumentationIT
     private static final String MAX_CHILD_PAGES_MESSAGE =
         "Documentation pages should have at most 20 direct child pages";
 
+    private static final String PINNED_PAGE_MESSAGE = "Documentation pages must be pinned in the navigation panel";
+
+    private static final String PINNED_PAGES_CLASS = "XWiki.PinnedChildPagesClass";
+
+    private static final String PINNED_PAGES = "pinnedChildPages";
+
     private static final String SEVERITY_COLUMN = "Severity";
 
     private static final List<String> GUIDE_SPACE = space("guide");
@@ -766,6 +772,40 @@ class DocumentationIT
         tabContent = viewPage.getDocumentationTabContent();
         assertTrue(tabContent.contains(MAX_CHILD_PAGES_MESSAGE),
             "The Documentation tab should list the maximum number of child pages warning, but got:\n" + tabContent);
+    }
+
+    @Test
+    @Order(19)
+    void warnsAboutPagesNotPinnedWhenTheirSiblingsAre(TestUtils setup)
+    {
+        // The pinned pages are stored by XWiki, in a page that the unit tests can only simulate.
+        List<String> parentSpace = space("pinned-sample");
+        setup.deletePage(new DocumentReference("xwiki", parentSpace, "WebHome"), true);
+        createChild(setup, space("pinned-sample", "first"), "First sample", "reference", "The first sibling page.");
+        DocumentReference preferences = new DocumentReference("xwiki", parentSpace, "WebPreferences");
+        setup.addObject(preferences, PINNED_PAGES_CLASS, PINNED_PAGES, "first/");
+        createChild(setup, space("pinned-sample", "second"), "Second sample", "reference", "The second sibling page.");
+
+        DocumentReference secondReference =
+            new DocumentReference("xwiki", space("pinned-sample", "second"), "WebHome");
+        String tabContent = getDocumentationTabContent(setup, secondReference);
+        assertTrue(tabContent.contains(PINNED_PAGE_MESSAGE),
+            "The Documentation tab should list the pinned page warning, but got:\n" + tabContent);
+
+        // Pinning the page removes the warning on the next save of the page.
+        setup.updateObject(preferences, PINNED_PAGES_CLASS, 0, PINNED_PAGES, "first/|second/");
+        WikiEditPage.gotoPage(secondReference).clickSaveAndView();
+        tabContent = getDocumentationTabContent(setup, secondReference);
+        assertFalse(tabContent.contains(PINNED_PAGE_MESSAGE),
+            "No warning expected for a pinned page, but got:\n" + tabContent);
+    }
+
+    private static String getDocumentationTabContent(TestUtils setup, DocumentReference reference)
+    {
+        setup.gotoPage(reference);
+        DocumentationViewPage viewPage = new DocumentationViewPage();
+        viewPage.openDocumentationTab();
+        return viewPage.getDocumentationTabContent();
     }
 
     private static void setOldestSupportedVersion(String version)

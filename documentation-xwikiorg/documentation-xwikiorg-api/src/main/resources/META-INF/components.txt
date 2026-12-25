@@ -33,3 +33,4 @@ org.xwiki.contrib.documentation.internal.xwikiorg.TopLevelRelatedLinksCheck
 org.xwiki.contrib.documentation.internal.xwikiorg.SummaryCheck
 org.xwiki.contrib.documentation.internal.xwikiorg.DepthCheck
 org.xwiki.contrib.documentation.internal.xwikiorg.TechnicalIdCheck
+org.xwiki.contrib.documentation.internal.xwikiorg.PinnedPageCheck
