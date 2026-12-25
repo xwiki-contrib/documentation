@@ -49,6 +49,14 @@
       <type>xar</type>
       <scope>runtime</scope>
     </dependency>
+    <!-- Displays the scheduler jobs, to run the one checking all the documentation pages. -->
+    <dependency>
+      <groupId>org.xwiki.platform</groupId>
+      <artifactId>xwiki-platform-scheduler-ui</artifactId>
+      <version>${platform.version}</version>
+      <type>xar</type>
+      <scope>runtime</scope>
+    </dependency>
     <!-- ================================
        Test only dependencies
        ================================ -->
@@ -70,6 +78,12 @@
     <dependency>
       <groupId>org.xwiki.platform</groupId>
       <artifactId>xwiki-platform-search-test-utils</artifactId>
+      <version>${platform.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.xwiki.platform</groupId>
+      <artifactId>xwiki-platform-scheduler-test-pageobjects</artifactId>
       <version>${platform.version}</version>
       <scope>test</scope>
     </dependency>
