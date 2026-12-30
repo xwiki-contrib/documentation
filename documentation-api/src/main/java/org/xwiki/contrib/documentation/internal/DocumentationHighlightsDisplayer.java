@@ -30,20 +30,13 @@ import jakarta.inject.Singleton;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.slf4j.Logger;
 import org.xwiki.component.annotation.Component;
-import org.xwiki.model.EntityType;
+import org.xwiki.contrib.documentation.internal.DocumentationHighlights.Highlight;
 import org.xwiki.model.reference.DocumentReference;
-import org.xwiki.model.reference.EntityReference;
-import org.xwiki.model.reference.EntityReferenceResolver;
 import org.xwiki.model.reference.LocalDocumentReference;
 import org.xwiki.rendering.block.Block;
 import org.xwiki.rendering.block.BulletedListBlock;
-import org.xwiki.rendering.block.LinkBlock;
-import org.xwiki.rendering.block.ListBLock;
 import org.xwiki.rendering.block.ListItemBlock;
 import org.xwiki.rendering.block.XDOM;
-import org.xwiki.rendering.block.match.ClassBlockMatcher;
-import org.xwiki.rendering.listener.reference.ResourceReference;
-import org.xwiki.rendering.listener.reference.ResourceType;
 import org.xwiki.rendering.macro.MacroExecutionException;
 import org.xwiki.rendering.parser.ParseException;
 import org.xwiki.rendering.parser.Parser;
@@ -74,12 +67,6 @@ public class DocumentationHighlightsDisplayer
     static final LocalDocumentReference LANDING_PAGE_CLASS =
         new LocalDocumentReference(DocumentationSummaries.CODE_SPACE, "LandingPageClass");
 
-    /**
-     * The link types that target a page.
-     */
-    private static final List<ResourceType> PAGE_RESOURCE_TYPES =
-        List.of(ResourceType.DOCUMENT, ResourceType.PAGE, ResourceType.SPACE);
-
     private static final ParserUtils PARSER_UTILS = new ParserUtils();
 
     private static final String HIGHLIGHTS = "highlights";
@@ -91,7 +78,7 @@ public class DocumentationHighlightsDisplayer
     private DocumentationPropertyDisplayer propertyDisplayer;
 
     @Inject
-    private EntityReferenceResolver<ResourceReference> resourceReferenceResolver;
+    private DocumentationHighlights documentationHighlights;
 
     @Inject
     private DocumentationSummaries summaries;
@@ -134,50 +121,14 @@ public class DocumentationHighlightsDisplayer
      */
     void describeHighlights(XDOM xdom, DocumentReference documentReference)
     {
-        for (ListBLock list : xdom.<ListBLock>getBlocks(new ClassBlockMatcher(ListBLock.class),
-            Block.Axes.DESCENDANT))
-        {
-            // Only the first-level list items are highlights, the nested ones are their descriptions.
-            if (list.getFirstBlock(new ClassBlockMatcher(ListItemBlock.class), Block.Axes.ANCESTOR) == null) {
-                for (Block item : list.getChildren()) {
-                    describeHighlight(item, documentReference);
-                }
+        for (Highlight highlight : this.documentationHighlights.getHighlights(xdom, documentReference)) {
+            List<Block> summary =
+                highlight.highlightedPage() != null ? getSummary(highlight.highlightedPage()) : List.of();
+            if (!summary.isEmpty()) {
+                highlight.descriptionLists().forEach(highlight.item()::removeBlock);
+                highlight.item().addChild(new BulletedListBlock(List.of(new ListItemBlock(summary))));
             }
         }
-    }
-
-    private void describeHighlight(Block highlight, DocumentReference documentReference)
-    {
-        List<Block> ownContent = new ArrayList<>();
-        List<Block> descriptions = new ArrayList<>();
-        for (Block child : highlight.getChildren()) {
-            if (child instanceof ListBLock) {
-                descriptions.add(child);
-            } else {
-                ownContent.add(child);
-            }
-        }
-        List<Block> summary = getSummary(ownContent, documentReference);
-        if (!summary.isEmpty()) {
-            descriptions.forEach(highlight::removeBlock);
-            highlight.addChild(new BulletedListBlock(List.of(new ListItemBlock(summary))));
-        }
-    }
-
-    private List<Block> getSummary(List<Block> highlightContent, DocumentReference documentReference)
-    {
-        for (Block block : highlightContent) {
-            LinkBlock link = block.getFirstBlock(new ClassBlockMatcher(LinkBlock.class), Block.Axes.DESCENDANT_OR_SELF);
-            // A link with an empty reference (for example to an anchor of the current page) doesn't highlight a page.
-            if (link != null && PAGE_RESOURCE_TYPES.contains(link.getReference().getType())
-                && !link.getReference().getReference().isEmpty())
-            {
-                EntityReference linkedReference = this.resourceReferenceResolver.resolve(link.getReference(),
-                    EntityType.DOCUMENT, documentReference);
-                return linkedReference != null ? getSummary(new DocumentReference(linkedReference)) : List.of();
-            }
-        }
-        return List.of();
     }
 
     private List<Block> getSummary(DocumentReference highlightedReference)

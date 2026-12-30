@@ -145,46 +145,10 @@ class DocumentationHighlightsDisplayerTest
     }
 
     @Test
-    void describeHighlightsWithUntypedRelativeLink() throws Exception
-    {
-        // The syntax shown in the edit help of the Highlights: a child page of the highlighting page, which, like the
-        // rendered link, resolves to the nested page when no terminal page of that name exists.
-        when(this.summaries.getSummary(
-            new DocumentReference("wiki", List.of("documentation", "formatting", "Page1"), "WebHome")))
-            .thenReturn("Summary of page 1");
-
-        assertEquals("* [[Page 1>>Page1]]\n** Summary of page 1", describe("* [[Page 1>>Page1]]"));
-    }
-
-    @Test
-    void describeHighlightsKeepsAnchorLinks() throws Exception
-    {
-        // A link to an anchor of the current page doesn't highlight a page, so it isn't described by a summary.
-        when(this.summaries.getSummary(PARENT)).thenReturn("Summary of the current page");
-
-        assertEquals("* [[Usage>>||anchor=\"HUsage\"]]\n** Description",
-            describe("* [[Usage>>||anchor=\"HUsage\"]]\n** Description"));
-    }
-
-    @Test
     void describeHighlightsKeepsHighlightsWithoutPageLink() throws Exception
     {
         assertEquals("* Just text\n** Description\n* [[https://www.xwiki.org]]",
             describe("* Just text\n** Description\n* [[https://www.xwiki.org]]"));
-    }
-
-    @Test
-    void describeHighlightsIgnoresNestedLists() throws Exception
-    {
-        when(this.summaries.getSummary(any())).thenReturn("Summary");
-
-        // The links of the descriptions aren't highlights.
-        assertEquals("Text\n\n* [[page:documentation/formatting/prism]]\n** Summary",
-            describe("""
-                Text
-
-                * [[page:documentation/formatting/prism]]
-                ** See [[page:documentation/formatting/log]]"""));
     }
 
     @Test

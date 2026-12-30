@@ -29,6 +29,7 @@ import javax.inject.Singleton;
 import org.xwiki.component.annotation.Component;
 import org.xwiki.contrib.documentation.DocumentationViolation;
 import org.xwiki.contrib.documentation.DocumentationViolationSeverity;
+import org.xwiki.contrib.documentation.internal.DocumentationHighlights;
 import org.xwiki.model.EntityType;
 import org.xwiki.model.reference.DocumentReference;
 import org.xwiki.model.reference.EntityReference;
@@ -39,7 +40,6 @@ import org.xwiki.rendering.block.LinkBlock;
 import org.xwiki.rendering.block.XDOM;
 import org.xwiki.rendering.block.match.ClassBlockMatcher;
 import org.xwiki.rendering.listener.reference.ResourceReference;
-import org.xwiki.rendering.listener.reference.ResourceType;
 
 import com.xpn.xwiki.doc.XWikiDocument;
 
@@ -55,13 +55,6 @@ import com.xpn.xwiki.doc.XWikiDocument;
 @Named("relatedChildPage")
 public class RelatedChildPageCheck extends AbstractXDOMDocumentationCheck
 {
-    /**
-     * The link types that target a page. Links to an attachment of a child page, for example, are not links to the
-     * child page itself.
-     */
-    static final List<ResourceType> PAGE_RESOURCE_TYPES =
-        List.of(ResourceType.DOCUMENT, ResourceType.PAGE, ResourceType.SPACE);
-
     private static final String CHECK_NAME = "Related Child Page";
 
     private static final String DEFAULT_DOCUMENT_NAME = "WebHome";
@@ -92,7 +85,7 @@ public class RelatedChildPageCheck extends AbstractXDOMDocumentationCheck
         List<LinkBlock> linkBlocks = xdom.getBlocks(new ClassBlockMatcher(LinkBlock.class), Block.Axes.DESCENDANT);
         for (LinkBlock linkBlock : linkBlocks) {
             ResourceReference reference = linkBlock.getReference();
-            if (!PAGE_RESOURCE_TYPES.contains(reference.getType())) {
+            if (!DocumentationHighlights.PAGE_RESOURCE_TYPES.contains(reference.getType())) {
                 continue;
             }
             EntityReference linkedReference =

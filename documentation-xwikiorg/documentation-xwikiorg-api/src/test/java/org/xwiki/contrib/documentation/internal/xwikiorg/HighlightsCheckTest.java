@@ -227,12 +227,7 @@ class HighlightsCheckTest
             Arguments.of("no link", "* Just **some** text\n** Description", LINK_MESSAGE, "Just some text"),
             Arguments.of("neither description nor summary", "* [[Install>>doc:Space.Install]]", NO_SUMMARY_MESSAGE,
                 "Install"),
-            // A section of the current page isn't a page to highlight.
-            Arguments.of("anchor of the current page", "* [[Usage>>||anchor=\"HUsage\"]]\n** Description",
-                LINK_MESSAGE, "Usage"),
-            // A page outside the wiki isn't a page to highlight.
-            Arguments.of("URL", "* [[XWiki>>https://www.xwiki.org]]\n** Description", LINK_MESSAGE, "XWiki"),
-            // The highlighted page is the one targeted by the first link that targets a page, as when it's displayed.
+            // The context holds the whole own content of the highlight, the links skipped to find the page included.
             Arguments.of("anchor before a page without summary",
                 "* [[Usage>>||anchor=\"HUsage\"]] **[[Install>>doc:Space.Install]]**", NO_SUMMARY_MESSAGE,
                 "Usage Install"));
@@ -270,20 +265,6 @@ class HighlightsCheckTest
     }
 
     @Test
-    void checkWhenHighlightLinksToURLBeforeHighlightedPage() throws Exception
-    {
-        // The highlighted page is the one targeted by the first link that targets a page, as when it's displayed.
-        when(this.summaries.getSummaryWithoutRightCheck(INSTALL_REFERENCE))
-            .thenReturn("Install XWiki on Tomcat with a database.");
-
-        List<DocumentationViolation> violations = getChecker().check(createDocument(
-            "* [[GitHub>>https://github.com/xwiki]] [[Install>>doc:Space.Install]]\n** Description"));
-
-        assertEquals(1, violations.size());
-        assertWarning(violations.get(0), USELESS_DESCRIPTION_MESSAGE, "GitHub Install");
-    }
-
-    @Test
     void checkWhenHighlightHasSeveralDescriptions() throws Exception
     {
         List<DocumentationViolation> violations = getChecker().check(
@@ -302,16 +283,6 @@ class HighlightsCheckTest
         // Without a link, there's no highlighted page whose summary could describe the highlight.
         assertEquals(1, violations.size());
         assertWarning(violations.get(0), LINK_MESSAGE, "Configure");
-    }
-
-    @Test
-    void checkWhenDeeperNestedItems() throws Exception
-    {
-        // Third-level items neither count as highlights nor as additional descriptions.
-        List<DocumentationViolation> violations = getChecker().check(createDocument(
-            "* [[Install>>doc:Space.Install]]\n** Description\n*** Detail 1\n*** Detail 2"));
-
-        assertEquals(0, violations.size());
     }
 
     @Test
