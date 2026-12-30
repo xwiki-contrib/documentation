@@ -140,6 +140,7 @@ class MissingPageLinkCheckTest
             "[[Other wiki>>doc:extensions:Extension.Existing.WebHome]]",
             "[[Anchor of the page>>||anchor=\"HSection\"]]",
             "[[URL>>https://www.example.org/missing]]",
+            "[[Email>>mailto:missing@example.org]]",
             "[[Attachment>>attach:documentation.xs.user.missing.WebHome@file.png]]",
             "{{code}}[[Code>>missing]]{{/code}}"));
 

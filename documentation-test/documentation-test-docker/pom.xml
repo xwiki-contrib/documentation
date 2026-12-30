@@ -49,14 +49,6 @@
       <type>xar</type>
       <scope>runtime</scope>
     </dependency>
-    <!-- Displays the scheduler jobs, to run the one checking all the documentation pages. -->
-    <dependency>
-      <groupId>org.xwiki.platform</groupId>
-      <artifactId>xwiki-platform-scheduler-ui</artifactId>
-      <version>${platform.version}</version>
-      <type>xar</type>
-      <scope>runtime</scope>
-    </dependency>
     <!-- ================================
        Test only dependencies
        ================================ -->
