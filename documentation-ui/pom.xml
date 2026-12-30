@@ -65,6 +65,14 @@
       <version>${platform.version}</version>
       <scope>runtime</scope>
     </dependency>
+    <!-- DocApp.Code.CheckAllPagesSchedulerJob uses XWiki.SchedulerJobClass to check all the pages every night. -->
+    <dependency>
+      <groupId>org.xwiki.platform</groupId>
+      <artifactId>xwiki-platform-scheduler-ui</artifactId>
+      <version>${platform.version}</version>
+      <type>xar</type>
+      <scope>runtime</scope>
+    </dependency>
     <!-- Test dependencies -->
     <dependency>
       <groupId>org.xwiki.platform</groupId>

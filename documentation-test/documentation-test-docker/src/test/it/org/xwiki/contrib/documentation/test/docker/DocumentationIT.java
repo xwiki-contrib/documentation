@@ -39,6 +39,7 @@ import org.xwiki.livedata.test.po.TableLayoutElement;
 import org.xwiki.model.reference.DocumentReference;
 import org.xwiki.repository.test.SolrTestUtils;
 import org.xwiki.rest.model.jaxb.Page;
+import org.xwiki.scheduler.test.po.SchedulerHomePage;
 import org.xwiki.test.docker.junit5.TestConfiguration;
 import org.xwiki.test.docker.junit5.UITest;
 import org.xwiki.test.ui.TestUtils;
@@ -64,7 +65,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * @version $Id$
  */
-@UITest
+@UITest(
+    properties = {
+        // The Scheduler home page and the Groovy job checking all pages need programming right.
+        "xwikiPropertiesAdditionalProperties=test.prchecker.excludePattern="
+            + "xwiki:(Scheduler\\.WebHome|DocApp\\.Code\\.CheckAllPagesSchedulerJob)",
+        // The default plugins, and the Scheduler plugin running the job checking all pages.
+        "xwikiCfgPlugins=com.xpn.xwiki.plugin.skinx.JsSkinExtensionPlugin,"
+            + "com.xpn.xwiki.plugin.skinx.JsSkinFileExtensionPlugin,"
+            + "com.xpn.xwiki.plugin.skinx.CssSkinExtensionPlugin,"
+            + "com.xpn.xwiki.plugin.skinx.CssSkinFileExtensionPlugin,"
+            + "com.xpn.xwiki.plugin.skinx.LinkExtensionPlugin,"
+            + "com.xpn.xwiki.plugin.scheduler.SchedulerPlugin"
+    },
+    extraJARs = {
+        // XWiki loads its plugins at startup, before the extensions are installed.
+        "org.xwiki.platform:xwiki-platform-scheduler-api"
+    },
+    // Use the version of the dependencies of this module, instead of the version of the application.
+    resolveExtraJARs = true
+)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class DocumentationIT
 {
@@ -766,6 +786,36 @@ class DocumentationIT
         tabContent = viewPage.getDocumentationTabContent();
         assertTrue(tabContent.contains(MAX_CHILD_PAGES_MESSAGE),
             "The Documentation tab should list the maximum number of child pages warning, but got:\n" + tabContent);
+    }
+
+    @Test
+    @Order(19)
+    void updatesTheWarningsAboutMissingPagesWithTheSchedulerJob(TestUtils setup)
+    {
+        DocumentReference targetReference = page("link-target-sample");
+        setup.deletePage(targetReference);
+        setup.createPage(targetReference, "Content", "Link target sample", "xwiki/2.1");
+        DocumentReference reference = page("link-sample");
+        setup.deletePage(reference);
+        setup.createPage(reference, "[[Link target sample>>link-target-sample]]", "Link sample", "xwiki/2.1");
+        addDocumentationObject(setup, reference, "type", "reference");
+
+        // Deleting the target breaks the link, but the page holding it isn't saved, so it's not checked again.
+        setup.deletePage(targetReference);
+        setup.gotoPage(reference);
+        assertFalse(new DocumentationViewPage().hasWarningValidationBox(),
+            "No violation expected before the page is checked again");
+
+        // The application schedules a job checking all pages every night: run it without waiting for the night.
+        SchedulerHomePage schedulerHomePage = SchedulerHomePage.gotoPage();
+        schedulerHomePage.clickJobActionTrigger("Check all documentation pages");
+        assertFalse(schedulerHomePage.hasError(), "The job checking all pages should be scheduled");
+
+        DocumentationViewPage viewPage = DocumentationViewPage.gotoPageWithWarningValidationBox(reference);
+        viewPage.openDocumentationTab();
+        String tabContent = viewPage.getDocumentationTabContent();
+        assertTrue(tabContent.contains("Documentation pages must not link to a page that doesn't exist"),
+            "The Documentation tab should list the link to a missing page, but got:\n" + tabContent);
     }
 
     private static void setOldestSupportedVersion(String version)

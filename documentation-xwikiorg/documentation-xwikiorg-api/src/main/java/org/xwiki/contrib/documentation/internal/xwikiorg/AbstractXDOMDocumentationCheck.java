@@ -99,17 +99,32 @@ public abstract class AbstractXDOMDocumentationCheck implements DocumentationChe
         String checkName)
     {
         BaseObject docObject = document.getXObject(DOCUMENTATION_CLASS_REFERENCE);
-        if (docObject != null) {
-            String content = docObject.getLargeStringValue(propertyName);
-            if (!content.isEmpty()) {
-                try {
-                    TransformationContext context = new TransformationContext(xdom, document.getSyntax());
-                    MacroTransformationContext macroContext = new MacroTransformationContext(context);
-                    return this.contentParser.parse(content, macroContext, false, false);
-                } catch (MacroExecutionException e) {
-                    this.logger.warn("Failed to parse the {} content. Ignoring {} check inside it. "
-                        + ROOT_ERROR_CAUSE, propertyLabel, checkName, ExceptionUtils.getRootCauseMessage(e));
-                }
+        return docObject == null ? null
+            : parse(docObject.getLargeStringValue(propertyName), xdom, document, propertyLabel, checkName);
+    }
+
+    /**
+     * Parse the given wiki content of an xproperty. Returns {@code null} if it's empty or if parsing fails (in which
+     * case a warning is logged).
+     *
+     * @param content the wiki content to parse
+     * @param xdom the document's main XDOM, used as parsing context
+     * @param document the document holding the xproperty
+     * @param propertyLabel a human-readable xproperty name used in warning messages (e.g. {@code "Related"})
+     * @param checkName a human-readable check name used in warning messages (e.g. {@code "Image Macro"})
+     * @return the parsed XDOM of the content, or {@code null} if it's empty or if parsing fails
+     * @since 1.25
+     */
+    protected XDOM parse(String content, XDOM xdom, XWikiDocument document, String propertyLabel, String checkName)
+    {
+        if (!content.isEmpty()) {
+            try {
+                TransformationContext context = new TransformationContext(xdom, document.getSyntax());
+                MacroTransformationContext macroContext = new MacroTransformationContext(context);
+                return this.contentParser.parse(content, macroContext, false, false);
+            } catch (MacroExecutionException e) {
+                this.logger.warn("Failed to parse the {} content. Ignoring {} check inside it. "
+                    + ROOT_ERROR_CAUSE, propertyLabel, checkName, ExceptionUtils.getRootCauseMessage(e));
             }
         }
         return null;
