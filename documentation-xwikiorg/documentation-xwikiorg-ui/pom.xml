@@ -57,6 +57,13 @@
       <artifactId>xwiki-rendering-macro-message</artifactId>
       <version>${rendering.version}</version>
     </dependency>
+    <!-- The pages contributing the extension bar and the extension badge include DocApp.Code.XWikiOrgMacros. -->
+    <dependency>
+      <groupId>org.xwiki.platform</groupId>
+      <artifactId>xwiki-platform-rendering-macro-include</artifactId>
+      <version>${platform.version}</version>
+      <scope>runtime</scope>
+    </dependency>
     <!-- DocApp.Code.DocumentationConfiguration uses XWiki.ConfigurableClass to add its Administration section. -->
     <dependency>
       <groupId>org.xwiki.platform</groupId>
@@ -98,6 +105,13 @@
       <artifactId>xwiki-platform-rendering-wikimacro-store</artifactId>
       <version>${platform.version}</version>
       <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
+    <!-- Provides the global Velocity macros (e.g. #setVariable) used by the pages. -->
+    <dependency>
+      <groupId>org.xwiki.platform</groupId>
+      <artifactId>xwiki-platform-web-templates</artifactId>
+      <version>${platform.version}</version>
       <scope>test</scope>
     </dependency>
   </dependencies>

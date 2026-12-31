@@ -19,12 +19,7 @@
  */
 package org.xwiki.contrib.documentation.xwikiorg.ui;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 import org.jsoup.nodes.Document;
@@ -91,7 +86,7 @@ class ExtensionBarPageTest extends PageTest
 
     private static final String EXTENSIONS_WIKI = "extensions";
 
-    private final QueryScriptServiceStub queryService = new QueryScriptServiceStub();
+    private final QueryScriptServiceStub queryService = new QueryScriptServiceStub(EXTENSIONS_WIKI);
 
     private final WikiScriptServiceStub wikiService = new WikiScriptServiceStub();
 
@@ -105,6 +100,7 @@ class ExtensionBarPageTest extends PageTest
         XWikiDocument documentationClass = this.xwiki.getDocument(DOCUMENTATION_CLASS, this.context);
         documentationClass.getXClass().addStaticListField("target", "Target", "user|administrator|developer");
         this.xwiki.saveDocument(documentationClass, this.context);
+        loadPage(new DocumentReference("xwiki", CODE_SPACE, "XWikiOrgMacros"));
         XWikiDocument uixDocument = loadPage(new DocumentReference("xwiki", CODE_SPACE, "DocumentationExtensionUIX"));
         this.uixContent = uixDocument.getXObject(new DocumentReference("xwiki", "XWiki", "UIExtensionClass"))
             .getLargeStringValue("content");
@@ -113,7 +109,7 @@ class ExtensionBarPageTest extends PageTest
         this.componentManager.registerComponent(ScriptService.class, "wiki", this.wikiService);
 
         // The "extensions" wiki is an extension repository, holding the page of the S3 Blob Store extension.
-        this.wikiService.wikis.add(EXTENSIONS_WIKI);
+        this.wikiService.getWikis().add(EXTENSIONS_WIKI);
         this.xwiki.saveDocument(this.xwiki.getDocument(
             new DocumentReference(EXTENSIONS_WIKI, "ExtensionCode", "ExtensionClass"), this.context), this.context);
         addExtensionPage(S3_ID, "S3 Blob Store", "S3 Blob Store");
@@ -150,12 +146,12 @@ class ExtensionBarPageTest extends PageTest
     @Test
     void extensionIdIsDisplayedWithoutExtensionsWiki() throws Exception
     {
-        this.wikiService.wikis.clear();
+        this.wikiService.getWikis().clear();
 
         Element bar = renderBar(EXTENSIONS_ADMIN, ADMINISTRATOR, S3_ID);
 
         assertEquals(List.of(S3_ID), bar.select(".docapp-extension-bar-message a").eachText());
-        assertTrue(this.queryService.statements.isEmpty());
+        assertTrue(this.queryService.getStatements().isEmpty());
     }
 
     @Test
@@ -167,7 +163,7 @@ class ExtensionBarPageTest extends PageTest
         Element bar = renderBar(EXTENSIONS_ADMIN, ADMINISTRATOR, S3_ID);
 
         assertEquals(List.of(S3_ID), bar.select(".docapp-extension-bar-message a").eachText());
-        assertTrue(this.queryService.statements.isEmpty());
+        assertTrue(this.queryService.getStatements().isEmpty());
     }
 
     @Test
@@ -176,8 +172,8 @@ class ExtensionBarPageTest extends PageTest
         renderBar(EXTENSIONS_ADMIN, ADMINISTRATOR, "xwiki:" + S3_ID);
 
         assertEquals(List.of("where doc.object(ExtensionCode.ExtensionClass).id = :id"),
-            this.queryService.statements);
-        assertEquals(List.of("id=" + S3_ID + "@" + EXTENSIONS_WIKI), this.queryService.bindings);
+            this.queryService.getStatements());
+        assertEquals(List.of("id=" + S3_ID + "@" + EXTENSIONS_WIKI), this.queryService.getBindings());
     }
 
     @Test
@@ -231,7 +227,7 @@ class ExtensionBarPageTest extends PageTest
             new DocumentReference(EXTENSIONS_WIKI, "Extension", pageName), this.context);
         extensionPage.setTitle(title);
         this.xwiki.saveDocument(extensionPage, this.context);
-        this.queryService.pages.put(extensionId, "Extension." + pageName);
+        this.queryService.getPages().put(extensionId, "Extension." + pageName);
     }
 
     private String getQueryString(Element link)
@@ -260,105 +256,5 @@ class ExtensionBarPageTest extends PageTest
         // Make the page the current document, so that $doc is bound to it in the UI extension content.
         this.context.setDoc(page);
         return renderHTMLPage(page);
-    }
-
-    /**
-     * Stands for the wiki script service ({@code $services.wiki}), where the "extensions" wiki exists.
-     */
-    public static class WikiScriptServiceStub implements ScriptService
-    {
-        private final Set<String> wikis = new HashSet<>();
-
-        /**
-         * @param wikiId the identifier of a wiki
-         * @return {@code true} if the wiki exists
-         */
-        public boolean exists(String wikiId)
-        {
-            return this.wikis.contains(wikiId);
-        }
-    }
-
-    /**
-     * Stands for the query script service ({@code $services.query}), finding the extension pages of the
-     * "extensions" wiki by extension id.
-     */
-    public static class QueryScriptServiceStub implements ScriptService
-    {
-        private final Map<String, String> pages = new HashMap<>();
-
-        private final List<String> statements = new ArrayList<>();
-
-        private final List<String> bindings = new ArrayList<>();
-
-        /**
-         * @param statement the XWQL statement
-         * @return the query
-         */
-        public QueryStub xwql(String statement)
-        {
-            this.statements.add(statement);
-            return new QueryStub(this);
-        }
-    }
-
-    /**
-     * A query returning the extension page of the bound extension id, when on the "extensions" wiki.
-     */
-    public static class QueryStub
-    {
-        private final QueryScriptServiceStub service;
-
-        private String parameterName;
-
-        private Object id;
-
-        private String wiki;
-
-        QueryStub(QueryScriptServiceStub service)
-        {
-            this.service = service;
-        }
-
-        /**
-         * @param name the parameter name
-         * @param value the parameter value
-         * @return this query
-         */
-        public QueryStub bindValue(String name, Object value)
-        {
-            this.parameterName = name;
-            this.id = value;
-            return this;
-        }
-
-        /**
-         * @param wiki the wiki to run the query on
-         * @return this query
-         */
-        public QueryStub setWiki(String wiki)
-        {
-            this.wiki = wiki;
-            return this;
-        }
-
-        /**
-         * @param limit the maximum number of results
-         * @return this query
-         */
-        public QueryStub setLimit(int limit)
-        {
-            return this;
-        }
-
-        /**
-         * @return the extension page found, if any
-         */
-        public List<String> execute()
-        {
-            this.service.bindings.add(this.parameterName + '=' + this.id + '@' + this.wiki);
-            String page = EXTENSIONS_WIKI.equals(this.wiki) ? this.service.pages.get(this.id) : null;
-            return page != null ? List.of(page) : List.of();
-        }
     }
 }

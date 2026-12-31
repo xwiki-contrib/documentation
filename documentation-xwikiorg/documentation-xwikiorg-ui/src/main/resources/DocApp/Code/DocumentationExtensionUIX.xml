@@ -163,7 +163,9 @@
       <async_enabled>0</async_enabled>
     </property>
     <property>
-      <content>{{velocity}}
+      <content>{{include reference = 'DocApp.Code.XWikiOrgMacros' /}}
+
+{{velocity}}
 #set ($extensionObject = $doc.getObject('DocApp.Code.DocumentationExtensionClass'))
 #if ($xcontext.action == 'edit')
   #if ($extensionObject)
@@ -188,25 +190,11 @@
     #foreach ($id in $extensionObject.getValue('id'))
       ## NPM packages are not installed by XWiki administrators.
       #if (!$id.startsWith('npm:'))
-        #set ($extensionId = $id)
-        #if ($id.startsWith('xwiki:'))
-          #set ($extensionId = $stringtool.substringAfter($id, 'xwiki:'))
-        #end
-        ## The name of the extension is the title of its page on extensions.xwiki.org (or its page name when it has no
-        ## title). Fall back on its id when that page isn't found, or when the "extensions" wiki isn't an extension
-        ## repository (the query would fail without the extension class).
-        #set ($extensionName = $extensionId)
-        #if ($services.wiki.exists('extensions') &amp;&amp; $xwiki.exists('extensions:ExtensionCode.ExtensionClass'))
-          #set ($extensionQuery = $services.query.xwql('where doc.object(ExtensionCode.ExtensionClass).id = :id'))
-          #set ($extensionQuery = $extensionQuery.bindValue('id', $extensionId).setWiki('extensions').setLimit(1))
-          #set ($extensionPages = $extensionQuery.execute())
-          #if ($extensionPages.size() &gt; 0)
-            ## Empty when the current user can't view the extension page.
-            #set ($extensionTitle = "$!xwiki.getDocument(""extensions:$extensionPages.get(0)"").plainTitle")
-            #if ($extensionTitle != '')
-              #set ($extensionName = $extensionTitle)
-            #end
-          #end
+        #getExtensionId($id $extensionId)
+        ## The extension id names the extension well enough when its page on extensions.xwiki.org isn't found.
+        #getExtensionName($extensionId $extensionName)
+        #if ($extensionName == '')
+          #set ($extensionName = $extensionId)
         #end
         ## The extensions wiki finds the page of an extension from its id.
         #set ($extensionURL = $xwiki.getURL('extensions:Main.WebHome', 'view', "id=$escapetool.url($extensionId)"))
